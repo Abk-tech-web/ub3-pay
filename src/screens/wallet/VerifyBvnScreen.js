@@ -50,6 +50,10 @@ export default function VerifyBvnScreen({ navigation }) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [bvn, setBvn] = useState('');
+  const [street, setStreet] = useState('');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [postal, setPostal] = useState('');
 
   const [banks, setBanks] = useState([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
@@ -75,7 +79,8 @@ export default function VerifyBvnScreen({ navigation }) {
   }, []);
 
   useEffect(() => {
-    fetchNigerianBanks().then((list) => {
+    apiGet("/pbank/list").catch(() => ({ banks: [] })).then((d) => {
+    const list = (d && d.banks) || [];
       setBanks(list);
       setLoadingBanks(false);
     });
@@ -106,7 +111,7 @@ export default function VerifyBvnScreen({ navigation }) {
       setResolving(true);
       setResolveError('');
       setResolvedName(null);
-      apiGet('/bank/resolve?account_number=' + accountNumber + '&bank_code=' + selectedBank.code)
+      apiGet('/pbank/resolve?account_number=' + accountNumber + '&bank_code=' + selectedBank.code)
         .then((data) => { if (!cancelled) setResolvedName(data.account_name); })
         .catch((err) => { if (!cancelled) setResolveError(err.message || 'Could not verify account'); })
         .finally(() => { if (!cancelled) setResolving(false); });
@@ -120,6 +125,10 @@ export default function VerifyBvnScreen({ navigation }) {
     firstName.trim() &&
     lastName.trim() &&
     bvn.length === 11 &&
+    street.trim().length >= 5 &&
+    city.trim().length >= 2 &&
+    stateName.trim().length >= 2 &&
+    postal.length === 6 &&
     selectedBank &&
     accountNumber.length === 10 &&
     resolvedName &&
@@ -130,7 +139,7 @@ export default function VerifyBvnScreen({ navigation }) {
     setSubmitting(true);
     setPhase('processing');
     try {
-      await apiPost('/verify-bvn', {
+      await apiPost('/kyc/bvn', {
         uid: user.uid,
         email: user.email,
         bvn,
@@ -138,6 +147,7 @@ export default function VerifyBvnScreen({ navigation }) {
         account_number: accountNumber,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
+        address: { street: street.trim(), city: city.trim(), state: stateName.trim(), postal_code: postal },
       });
       await refreshBvnStatus();
       setPhase('success');
@@ -252,6 +262,15 @@ export default function VerifyBvnScreen({ navigation }) {
               <Text style={[styles.resolvedText, { fontWeight: '700' }]} numberOfLines={2}>{resolvedName}</Text>
             </View>
           ) : null}
+
+          <Text style={styles.label}>Street address</Text>
+          <TextInput style={styles.input} placeholder="House number and street" placeholderTextColor={colors.textSecondary} value={street} onChangeText={setStreet} autoCapitalize="words" />
+          <Text style={styles.label}>City</Text>
+          <TextInput style={styles.input} placeholder="City" placeholderTextColor={colors.textSecondary} value={city} onChangeText={setCity} autoCapitalize="words" />
+          <Text style={styles.label}>State</Text>
+          <TextInput style={styles.input} placeholder="State" placeholderTextColor={colors.textSecondary} value={stateName} onChangeText={setStateName} autoCapitalize="words" />
+          <Text style={styles.label}>Postal code</Text>
+          <TextInput style={styles.input} placeholder="6-digit postal code" placeholderTextColor={colors.textSecondary} value={postal} onChangeText={(t) => setPostal(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" maxLength={6} />
 
           {submitError ? (
             <View style={[styles.errorBox, { marginTop: 18 }]}>
