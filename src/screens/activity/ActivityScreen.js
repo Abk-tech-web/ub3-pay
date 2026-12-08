@@ -193,7 +193,7 @@ export default function ActivityScreen({ navigation }) {
             })),
             ...deposits.map((d) => ({
               id: d.id, label: 'naira deposit', at: d.receivedAt, status: d.status,
-              amount: d.amount, symbol: 'NGN', direction: 'in',
+              amount: d.amountNgn != null ? d.amountNgn : d.amount, symbol: 'NGN', direction: 'in', reference: d.reference, senderName: d.senderName, senderAccount: d.senderAccount, senderBank: d.bankName, grossNgn: d.grossNgn, feeNgn: d.feeNgn, sessionId: d.sessionId, narration: d.narration,
             })),
             ...(portfolio.activity || []),
           ].sort((a, b) => new Date(b.at) - new Date(a.at));
