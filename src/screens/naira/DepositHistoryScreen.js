@@ -91,7 +91,7 @@ export default function DepositHistoryScreen({ navigation }) {
     try { txs = await walletService.getTransactionHistory(user.uid); } catch (e) {}
     const fromDeposits = deposits.map((d) => ({
       id: 'dep_' + d.id, kind: 'deposit', label: 'naira deposit', at: d.receivedAt, status: d.status,
-      amount: d.amountNgn != null ? d.amountNgn : d.amount, symbol: 'NGN', direction: 'in', reference: d.reference,
+      amount: d.amountNgn != null ? d.amountNgn : d.amount, symbol: 'NGN', direction: 'in', reference: d.reference, senderName: d.senderName, senderAccount: d.senderAccount, senderBank: d.bankName, grossNgn: d.grossNgn, feeNgn: d.feeNgn, sessionId: d.sessionId, narration: d.narration,
     }));
     const fromTx = txs.filter((t) => t.symbol === 'NGN').map((t) => {
       const w = t.type === 'ngn_withdrawal';

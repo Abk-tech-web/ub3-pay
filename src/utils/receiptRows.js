@@ -27,6 +27,26 @@ export function getReceiptParams(item) {
       status: item.status,
     };
   }
+  if (item.kind === 'deposit' || item.label === 'naira deposit') {
+    const fmtN = (x) => 'NGN ' + Number(x).toLocaleString('en-NG', { minimumFractionDigits: 2 });
+    if (item.senderName) rows.push({ label: 'From', value: item.senderName });
+    if (item.senderBank || item.senderAccount) rows.push({ label: 'Sender bank', value: (item.senderBank || '') + (item.senderAccount ? ' (' + item.senderAccount + ')' : '') });
+    if (item.grossNgn != null) rows.push({ label: 'Amount sent', value: fmtN(item.grossNgn) });
+    if (item.feeNgn != null) rows.push({ label: 'Deposit fee', value: fmtN(item.feeNgn) });
+    if (item.narration) rows.push({ label: 'Narration', value: item.narration });
+    const sid = item.sessionId || item.reference;
+    if (sid) rows.push({ label: 'Session ID', value: sid, copyValue: sid });
+    return {
+      amountPrefix: '+ ',
+      amount: fmtN(item.amount),
+      topRightLabel: 'Deposit',
+      topRightIcon: 'business-outline',
+      rows,
+      explorerUrl: undefined,
+      date: item.at,
+      status: item.status,
+    };
+  }
   let explorerUrl;
 
   if (isBill) {
