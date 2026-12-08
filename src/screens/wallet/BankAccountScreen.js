@@ -69,8 +69,21 @@ export default function BankAccountScreen({ navigation }) {
   }, [navigation]);
 
   useEffect(() => {
-    fetchNigerianBanks().then((list) => {
-      setBanks(list);
+    Promise.all([
+      apiGet('/pbank/list').catch(() => ({ banks: [] })),
+      fetchNigerianBanks().catch(() => []),
+    ]).then(([d, old]) => {
+      const list = (d && d.banks) || [];
+      const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const withLogos = list.map((b) => {
+        const n = norm(b.name);
+        const m = (old || []).find((o) => {
+          const on = norm(o.name);
+          return on.length >= 4 && (n.indexOf(on) === 0 || on.indexOf(n) === 0);
+        });
+        return m && m.logo ? Object.assign({}, b, { logo: m.logo }) : b;
+      });
+      setBanks(withLogos);
       setLoadingBanks(false);
     });
   }, []);
@@ -100,7 +113,7 @@ export default function BankAccountScreen({ navigation }) {
       setResolving(true);
       setResolveError('');
       setResolvedName(null);
-      apiGet('/bank/resolve?account_number=' + accountNumber + '&bank_code=' + selectedBank.code)
+      apiGet('/pbank/resolve?account_number=' + accountNumber + '&bank_code=' + selectedBank.code)
         .then((data) => { if (!cancelled) setResolvedName(data.account_name); })
         .catch((err) => { if (!cancelled) setResolveError(err.message || 'Could not verify account'); })
         .finally(() => { if (!cancelled) setResolving(false); });
