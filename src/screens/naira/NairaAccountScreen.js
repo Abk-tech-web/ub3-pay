@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
 
+import { apiGet } from '../../services/api';
 const SHADOW = '#2a1260';
 const money = (n) => '\u20A6' + (Number(n) || 0).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -29,6 +30,10 @@ export default function NairaAccountScreen({ navigation }) {
   const { user } = useAuth();
   const { portfolio } = useWallet();
   const [copied, setCopied] = useState(false);
+  const [feePct, setFeePct] = useState(null);
+  useEffect(() => {
+    apiGet("/deposit-fee").then((d) => { if (d && d.percent != null) setFeePct(d.percent); }).catch(() => {});
+  }, []);
 
   const accountName = ((user && user.firstName) || '') + ' ' + ((user && user.lastName) || '');
   const account = user && user.accountNumber
@@ -148,6 +153,17 @@ export default function NairaAccountScreen({ navigation }) {
             </Reveal>
           )}
 
+          {feePct != null ? (
+            <Reveal index={3} style={styles.card}>
+              <View style={styles.detailRow}>
+                <View style={styles.detailIcon}><Feather name="info" size={17} color={colors.violet} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detailLabel}>Deposit fee</Text>
+                  <Text style={styles.detailValue}>{feePct}% is deducted from every deposit</Text>
+                </View>
+              </View>
+            </Reveal>
+          ) : null}
           <Reveal index={3}>
             <Pressable onPress={() => navigation.navigate('DepositHistory')} style={({ pressed }) => [styles.historyCard, pressed && { opacity: 0.88 }]}>
               <View style={styles.detailIcon}><Feather name="clock" size={17} color={colors.violet} /></View>
