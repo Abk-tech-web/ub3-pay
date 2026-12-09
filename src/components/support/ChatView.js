@@ -154,19 +154,20 @@ function Bubble({ m, mine, styles, colors, onOpen, renderAvatar }) {
   );
 }
 
-export default function ChatView({ mode, load, send, categories, showBanner, emptyTitle, emptySub, onMeta }) {
+export default function ChatView({ mode, load, send, categories, showBanner, emptyTitle, emptySub, onMeta, initialText }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [messages, setMessages] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [meta, setMeta] = useState(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText || '');
   const [pending, setPending] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [category, setCategory] = useState('');
   const [viewer, setViewer] = useState(null);
   const lastTs = useRef(0);
+  useEffect(() => { if (initialText) setText(initialText); }, [initialText]);
   const listRef = useRef(null);
   const myRole = mode === 'admin' ? 'admin' : 'user';
   const rootRef = useRef(null);

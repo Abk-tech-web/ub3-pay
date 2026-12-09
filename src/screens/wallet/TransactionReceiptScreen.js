@@ -94,6 +94,21 @@ export default function TransactionReceiptScreen({ navigation, route }) {
     }
   };
 
+  const onReport = () => {
+    const idRow = rows.find((r) => /session id|reference|tx hash/i.test(r.label));
+    const typeRow = rows.find((r) => r.label === 'Type');
+    const lines = [
+      'Issue with a transaction',
+      '',
+      'Type: ' + (typeRow ? cap(typeRow.value) : (topRightLabel || '')),
+      'Amount: ' + amountPrefix + amount,
+      'Date: ' + formatDateTime(date ? new Date(date) : new Date()),
+    ];
+    if (idRow) lines.push(idRow.label + ': ' + (idRow.copyValue || idRow.value));
+    lines.push('', 'What went wrong: ');
+    navigation.navigate('ProfileTab', { screen: 'Support', params: { report: true, prefill: lines.join('\n') } });
+  };
+
   const openExplorer = () => {
     if (explorerUrl) Linking.openURL(explorerUrl);
   };
@@ -243,6 +258,10 @@ export default function TransactionReceiptScreen({ navigation, route }) {
             <Text style={styles.shareLabel} numberOfLines={1} adjustsFontSizeToFit>{sharing ? 'Preparing...' : 'Share Receipt'}</Text>
           </Pressable>
         </View>
+        <Pressable onPress={onReport} hitSlop={8} style={styles.reportBtn}>
+          <Ionicons name="flag-outline" size={15} color={p.sub} />
+          <Text style={styles.reportText}>Report a problem</Text>
+        </Pressable>
         <PrimaryButton title="Done" onPress={onDone} />
         <View style={{ height: Math.max(insets.bottom, 10) }} />
       </View>
@@ -292,6 +311,8 @@ const getStyles = (p) => StyleSheet.create({
   footMark: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingTop: 10, paddingBottom: 20 },
   footMarkText: { color: p.sub, fontSize: 12, letterSpacing: 0.3 },
   footer: { paddingHorizontal: 20, paddingTop: 8 },
+  reportBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 10, marginBottom: 6 },
+  reportText: { color: p.sub, fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2 },
   actionRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 18, paddingHorizontal: 12, overflow: 'hidden' },
   explorerLabel: { color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 },

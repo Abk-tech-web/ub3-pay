@@ -56,6 +56,7 @@ export default function BillConfirmPinScreen({ navigation, route }) {
   const formattedAmount = Number(amount).toLocaleString('en-NG', { minimumFractionDigits: 2 });
   const productLabel = kind === 'data' ? 'Mobile Data' : 'Airtime';
 
+  let billRes = null;
   const onConfirm = async (pinValue) => {
     setPinErrCode('');
     setError('');
@@ -64,11 +65,11 @@ export default function BillConfirmPinScreen({ navigation, route }) {
     setPhase('processing');
     try {
       if (kind === 'data') {
-        await buyData(user.uid, network, phone, planId, pinValue);
+        billRes = await buyData(user.uid, network, phone, planId, pinValue, planLabel);
       } else {
-        await buyAirtime(user.uid, network, phone, amount, pinValue);
+        billRes = await buyAirtime(user.uid, network, phone, amount, pinValue);
       }
-      const sessionId = genSessionId();
+      const sessionId = (billRes && billRes.ub3Reference) || genSessionId();
       adjustNgnBalance(-amount);
       addActivity({
         id: 'act_' + Date.now(),

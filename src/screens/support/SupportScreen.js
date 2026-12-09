@@ -168,6 +168,7 @@ export default function SupportScreen({ navigation, route }) {
             send={sendMine}
             showBanner
             categories={report ? CATEGORIES : null}
+                      initialText={route && route.params ? route.params.prefill : undefined}
             emptyTitle={report ? 'Tell us what went wrong' : 'How can we help?'}
             emptySub="Describe your issue below. You can attach a screenshot or photo as proof."
           />

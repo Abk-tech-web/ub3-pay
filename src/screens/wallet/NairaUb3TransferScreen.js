@@ -107,12 +107,14 @@ export default function NairaUb3TransferScreen({ navigation, route }) {
     setConfirmVisible(true);
   };
 
+  const [narr, setNarr] = useState('');
+
   const doSend = async (pin) => {
     setPinErrCode('');
     setPinBusy(true);
     try {
       setPhase('processing');
-      const res = await apiPost('/ngn-transfer', { toUb3Id: idv, amount: amt, pin });
+      const res = await apiPost('/ngn-transfer', { toUb3Id: idv, amount: amt, narration: narr.trim(), pin });
       setPinBusy(false);
       setGateOpen(false);
       setConfirmVisible(false);
@@ -123,7 +125,7 @@ export default function NairaUb3TransferScreen({ navigation, route }) {
       setTimeout(() => setPhase('idle'), 700);
       const rows = [
         { label: 'To', value: ((res && res.recipientName) || lk.name) + ' (UB3 ID ' + pretty(idv) + ')', copyValue: idv },
-        { label: 'Fee', value: 'Free' },
+        { label: 'Narration', value: narr.trim() || 'UB3 Pay transfer' },
       ];
       if (res && res.reference) rows.push({ label: 'Reference', value: res.reference });
       const params = {
@@ -277,6 +279,19 @@ export default function NairaUb3TransferScreen({ navigation, route }) {
           </Reveal>
 
           <Reveal index={2} style={styles.card}>
+            <Text style={styles.cardLabel}>Narration (optional)</Text>
+            <TextInput
+              style={styles.narrInput}
+              value={narr}
+              onChangeText={setNarr}
+              maxLength={40}
+              placeholder="What is this for?"
+              placeholderTextColor={colors.textSecondary}
+              returnKeyType="done"
+            />
+          </Reveal>
+
+          <Reveal index={3} style={styles.card}>
             <View style={styles.feeRow}>
               <Text style={styles.feeLabel}>Transfer fee</Text>
               <Text style={[styles.feeValue, { color: '#22C55E' }]}>Free</Text>
@@ -328,6 +343,7 @@ export default function NairaUb3TransferScreen({ navigation, route }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  narrInput: { fontSize: 15, color: colors.textPrimary, padding: 0, paddingVertical: 8 },
   hero: { backgroundColor: '#4C1D95', paddingBottom: 66, borderBottomLeftRadius: 38, borderBottomRightRadius: 38, overflow: 'hidden', alignItems: 'center' },
   glowA: { position: 'absolute', top: -60, right: -50, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.09)' },
   glowB: { position: 'absolute', bottom: -80, left: -60, width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(139,92,246,0.35)' },

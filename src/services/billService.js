@@ -37,7 +37,7 @@ export async function buyAirtime(uid, network, phone, amountNgn, pin) {
   return apiPost("/airtime", { uid, phone, amount: amountNgn, serviceID: network, pin });
 }
 
-export async function buyData(uid, network, phone, variationCode, pin) {
+export async function buyData(uid, network, phone, variationCode, pin, planLabel) {
   const serviceID = DATA_SERVICE_IDS[network];
-  return apiPost("/data", { uid, phone, serviceID, variation_code: variationCode, pin });
+  return apiPost("/data", { uid, phone, serviceID, variation_code: variationCode, planLabel, pin });
 }
