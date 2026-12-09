@@ -226,6 +226,7 @@ export default function ChatView({ mode, load, send, categories, showBanner, emp
       const r = await load(lastTs.current);
       if (r) {
         merge(r.messages || []);
+                if (r.visibleFrom) setMessages((prev) => prev.filter((m) => m.tmp || m.createdAt > r.visibleFrom));
         setMeta(r);
         if (onMeta) onMeta(r);
       }
