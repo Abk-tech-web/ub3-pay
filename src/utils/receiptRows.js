@@ -89,6 +89,7 @@ export function getReceiptParams(item) {
         value: `${item.bankName}${item.accountNumber ? ` (${item.accountNumber})` : ''}`,
       });
     }
+    if (item.bankName) rows.push({ label: 'Narration', value: item.narration || 'UB3 Pay withdrawal' });
     if (item.reference) rows.push({ label: 'Session ID', value: item.reference });
   }
 

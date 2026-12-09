@@ -41,6 +41,7 @@ export default function WithdrawAmountScreen({ navigation, route }) {
   const { portfolio } = useWallet();
   const ngnBalance = portfolio.ngnBalance;
   const [amount, setAmount] = useState('');
+  const [narration, setNarration] = useState('');
 
   const numericAmount = parseFloat(amount) || 0;
   const fee = numericAmount > 0 ? withdrawFee(numericAmount) : 0;
@@ -58,6 +59,7 @@ export default function WithdrawAmountScreen({ navigation, route }) {
       accountNumber,
       accountName,
       amount: numericAmount,
+      narration: narration.trim(),
     });
   };
 
@@ -124,7 +126,23 @@ export default function WithdrawAmountScreen({ navigation, route }) {
           </Text>
         </Reveal>
 
-        <View style={{ flex: 1 }} />
+        <Reveal delay={170} style={{ marginTop: spacing(5) }}>
+            <Text style={styles.label}>Narration (optional)</Text>
+            <View style={styles.narrationCard}>
+              <TextInput
+                style={styles.narrationInput}
+                placeholder="What is this for?"
+                placeholderTextColor={colors.textSecondary}
+                value={narration}
+                onChangeText={setNarration}
+                maxLength={40}
+                returnKeyType="done"
+              />
+              <Text style={styles.narrationCount}>{narration.length}/40</Text>
+            </View>
+          </Reveal>
+
+          <View style={{ flex: 1 }} />
 
         <PrimaryButton title="Continue" onPress={onContinue} disabled={!canContinue} />
       </View>
@@ -182,5 +200,8 @@ const getStyles = (colors) => StyleSheet.create({
     shadowOffset: { width: 0, height: 4 }, elevation: 5,
   },
   maxButtonText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  narrationCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgCard, borderRadius: 18, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing(4), height: 56 },
+  narrationInput: { flex: 1, fontSize: 15, color: colors.textPrimary, padding: 0 },
+  narrationCount: { fontSize: 12, color: colors.textSecondary, marginLeft: 8 },
   balanceHint: { fontSize: 13, color: colors.textSecondary, marginTop: spacing(3), marginLeft: 4 },
 });

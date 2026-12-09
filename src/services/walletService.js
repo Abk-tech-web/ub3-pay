@@ -152,8 +152,8 @@ export async function getTransactionHistory(uid) {
   }));
 }
 
-async function withdrawFunds({ uid, amount, account_number, bank_code, bank_name, name, reason, pin }) {
-  return apiPost('/withdraw', { uid, amount, account_number, bank_code, bank_name, name, reason, pin });
+async function withdrawFunds({ uid, amount, account_number, bank_code, bank_name, name, reason, narration, pin }) {
+  return apiPost('/withdraw', { uid, amount, account_number, bank_code, bank_name, name, reason, narration, pin });
 }
 
 function delay(ms) {

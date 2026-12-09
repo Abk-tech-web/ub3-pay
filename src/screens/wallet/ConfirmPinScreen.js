@@ -45,7 +45,7 @@ function Reveal({ index, children, style }) {
 export default function ConfirmPinScreen({ navigation, route }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
-  const { bank, accountNumber, accountName, amount } = route.params;
+  const { bank, accountNumber, accountName, amount, narration } = route.params;
   const { adjustNgnBalance } = useWallet();
   const addActivity = () => {};
   const { user } = useAuth();
@@ -74,6 +74,7 @@ export default function ConfirmPinScreen({ navigation, route }) {
         bank_code: bank.code,
         bank_name: bank.name,
         name: accountName,
+        narration: narration || '',
         pin: pinValue,
       });
     } catch (err) {
@@ -112,16 +113,17 @@ export default function ConfirmPinScreen({ navigation, route }) {
     await wait(1300);
     navigation.replace('TransactionReceipt', {
       amountPrefix: '- NGN ',
-      amount: money(total),
+      amount: money(receive),
       topRightLabel: 'Bank',
       topRightIcon: 'business-outline',
       rows: [
         { label: 'Type', value: 'Bank Withdrawal' },
         { label: 'Sent to', value: accountName },
         { label: 'Receiver\u2019s Account', value: bank.name + ' (' + accountNumber + ')' },
-        { label: 'Receiver gets', value: 'NGN ' + money(receive) },
-        { label: 'Fee', value: 'NGN ' + money(fee) },
-        { label: 'Total debited', value: 'NGN ' + money(total) },
+        
+        
+        
+        { label: 'Narration', value: (narration && narration.trim()) ? narration.trim() : 'UB3 Pay withdrawal' },
         { label: 'Session ID', value: sessionId },
       ],
       date: new Date().toISOString(),
