@@ -1,17 +1,15 @@
 import React, { useRef, useState, useEffect, useLayoutEffect } from 'react';
-import {
-  View, Text, StyleSheet, Image, Pressable, Linking, ScrollView, Animated, Easing,
-} from 'react-native';
+import { View, Text, StyleSheet, Image, Pressable, Linking, ScrollView, Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import * as Clipboard from 'expo-clipboard';
-import { useTheme } from '../../context/ThemeContext';
 import PrimaryButton from '../../components/PrimaryButton';
+import { usePalette, Glow, Rise, serifFont } from '../../components/PinParts';
 
 const UB3_LOGO = require('../../assets/images/logo.png');
-const SHADOW = '#2a1260';
 
 function formatDateTime(date) {
   const d = date instanceof Date ? date : new Date(date);
@@ -21,16 +19,27 @@ function formatDateTime(date) {
   return weekday + ', ' + monthDay + '  \u2022  ' + time;
 }
 
-function statusInfo(status) {
+function statusInfo(status, dark) {
   const s = String(status || 'success').toLowerCase();
-  if (s === 'pending' || s === 'processing') return { color: '#f59e0b', icon: 'time-outline', label: 'Pending' };
-  if (s === 'failed' || s === 'error') return { color: '#ef4444', icon: 'close', label: 'Failed' };
-  return { color: '#22C55E', icon: 'checkmark', label: 'Successful' };
+  if (s === 'pending' || s === 'processing') return { color: '#F59E0B', icon: 'time-outline', label: 'Pending' };
+  if (s === 'failed' || s === 'error') return { color: dark ? '#FB7185' : '#DC2626', icon: 'close', label: 'Failed' };
+  return { color: dark ? '#34D399' : '#16A34A', icon: 'checkmark', label: 'Successful' };
+}
+
+// Splits "NGN 1,000.00" or "0.5 SOL" into a small currency part and a big number part.
+function splitAmount(a) {
+  const s = String(a == null ? '' : a).trim();
+  let m = s.match(/^(NGN|USD|\u20A6|\$)\s*(.+)$/);
+  if (m) return { cur: m[1], num: m[2], curFirst: true };
+  m = s.match(/^([\d.,]+)\s*(.*)$/);
+  if (m) return { cur: m[2], num: m[1], curFirst: false };
+  return { cur: '', num: s, curFirst: false };
 }
 
 export default function TransactionReceiptScreen({ navigation, route }) {
-  const { colors } = useTheme();
-  const styles = getStyles(colors);
+  const p = usePalette();
+  const colors = p.colors;
+  const styles = getStyles(p);
   const insets = useSafeAreaInsets();
   const {
     amountPrefix = '',
@@ -45,19 +54,26 @@ export default function TransactionReceiptScreen({ navigation, route }) {
   } = route.params;
 
   const [sharing, setSharing] = useState(false);
+  const [ready, setReady] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(-1);
   const shotRef = useRef();
+  const enter = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
-  const fade = useRef(new Animated.Value(0)).current;
-  const st = statusInfo(status);
+  const rip = useRef(new Animated.Value(0)).current;
+  const st = statusInfo(status, p.dark);
+  const sign = String(amountPrefix || '').trim();
+  const amt = splitAmount(amount);
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
   }, [navigation]);
 
   useEffect(() => {
-    Animated.spring(pop, { toValue: 1, friction: 5, tension: 110, useNativeDriver: true }).start();
-    Animated.timing(fade, { toValue: 1, duration: 450, delay: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(enter, { toValue: 1, duration: 1000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.spring(pop, { toValue: 1, friction: 5, tension: 90, delay: 120, useNativeDriver: true }).start();
+    Animated.timing(rip, { toValue: 1, duration: 950, delay: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    const t = setTimeout(() => setReady(true), 1050);
+    return () => clearTimeout(t);
   }, []);
 
   const onDone = () => {
@@ -94,73 +110,105 @@ export default function TransactionReceiptScreen({ navigation, route }) {
   };
 
   const popScale = pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] });
-  const slideY = fade.interpolate({ inputRange: [0, 1], outputRange: [18, 0] });
+  const ripOp = rip.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  const ripSc = rip.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] });
+
+  const numEl = (
+    <Text style={[styles.amountNum, serifFont]} numberOfLines={1} adjustsFontSizeToFit>{amt.num}</Text>
+  );
+  const curEl = amt.cur ? <Text style={styles.amountCur}>{amt.cur}</Text> : null;
 
   return (
     <View style={styles.root}>
+      <Glow id="rcRoot" size={440} color={p.glowA} opacity={p.dark ? 0.4 : 0.22} style={{ position: 'absolute', top: -170, right: -150 }} />
+
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
       >
         <ViewShot ref={shotRef} options={{ format: 'png', quality: 1 }} style={styles.shotWrap}>
           <View style={styles.card}>
+            <LinearGradient colors={[p.sheetTop, p.sheetBottom]} style={StyleSheet.absoluteFill} />
+            <Glow id="rcCardA" size={300} color={p.glowA} opacity={p.dark ? 0.42 : 0.2} style={{ position: 'absolute', top: -140, right: -110 }} />
+            <Glow id="rcCardB" size={280} color={p.glowB} opacity={p.dark ? 0.3 : 0.14} style={{ position: 'absolute', top: 120, left: -150 }} />
+
             <View style={styles.hero}>
-              <View style={styles.glowA} />
-              <View style={styles.glowB} />
-              <View style={styles.headerRow}>
+              <Rise enter={enter} at={0} style={styles.headerRow}>
                 <View style={styles.brandRow}>
                   <Image source={UB3_LOGO} style={styles.brandLogo} resizeMode="contain" />
-                  <Text style={styles.brandText}>UB3 Pay</Text>
+                  <Text style={[styles.brandText, serifFont]}>UB3 Pay</Text>
                 </View>
                 <View style={styles.topRightPill}>
                   {topRightImage ? (
                     <Image source={{ uri: topRightImage }} style={styles.topRightImg} />
                   ) : (
-                    <Ionicons name={topRightIcon} size={14} color="#fff" />
+                    <Ionicons name={topRightIcon} size={14} color={p.accent} />
                   )}
                   <Text style={styles.topRightText} numberOfLines={1}>{topRightLabel}</Text>
                 </View>
+              </Rise>
+
+              <View style={styles.sealWrap}>
+                <Glow id="rcSeal" size={200} color={st.color} opacity={p.dark ? 0.5 : 0.28} style={{ position: 'absolute' }} />
+                <Animated.View
+                  pointerEvents="none"
+                  style={[styles.sealRipple, { borderColor: st.color, opacity: ripOp, transform: [{ scale: ripSc }] }]}
+                />
+                <Animated.View
+                  style={[styles.seal, { borderColor: st.color, backgroundColor: st.color + '22', opacity: pop, transform: [{ scale: popScale }] }]}
+                >
+                  <Ionicons name={st.icon} size={40} color={st.color} />
+                </Animated.View>
               </View>
 
-              <Animated.View
-                style={[
-                  styles.statusCircle,
-                  { backgroundColor: st.color, shadowColor: st.color, opacity: pop, transform: [{ scale: popScale }] },
-                ]}
-              >
-                <Ionicons name={st.icon} size={38} color="#fff" />
-              </Animated.View>
-              <Text style={styles.statusLabel}>{st.label}</Text>
-              <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>{amountPrefix}{amount}</Text>
-              <Text style={styles.dateTime}>{formatDateTime(date ? new Date(date) : new Date())}</Text>
+              <Rise enter={enter} at={0.18} style={{ alignItems: 'center' }}>
+                <Text style={[styles.statusLabel, { color: st.color }]}>{st.label}</Text>
+              </Rise>
+
+              <Rise enter={enter} at={0.28} style={styles.amountRow}>
+                {sign ? <Text style={[styles.amountSign, { color: sign === '+' ? st.color : p.sub }]}>{sign}</Text> : null}
+                {amt.curFirst ? curEl : null}
+                {numEl}
+                {!amt.curFirst ? curEl : null}
+              </Rise>
+
+              <Rise enter={enter} at={0.36} style={{ alignItems: 'center' }}>
+                <Text style={styles.dateTime}>{formatDateTime(date ? new Date(date) : new Date())}</Text>
+              </Rise>
             </View>
 
-            <Animated.View style={[styles.body, { opacity: fade, transform: [{ translateY: slideY }] }]}>
-              <View style={[styles.notch, { left: -11 }]} />
-              <View style={[styles.notch, { right: -11 }]} />
+            <View style={styles.perf}>
+              <View style={[styles.notch, { left: -12 }]} />
+              <View style={[styles.notch, { right: -12 }]} />
+              <View style={styles.dashWrap}>
+                <View style={styles.dashLine} />
+              </View>
+            </View>
+
+            <Rise enter={enter} at={0.5} style={styles.body}>
               {rows.map((row, i) => (
-                <View key={i}>
+                <View key={i} style={[styles.row, i > 0 && styles.rowBorder]}>
                   <Text style={styles.rowLabel}>{row.label}</Text>
-                  <View style={styles.rowValueRow}>
+                  <View style={styles.rowRight}>
                     <Text style={styles.rowValue}>{row.value}</Text>
                     {row.copyValue && !sharing ? (
                       <Pressable hitSlop={8} style={styles.copyBtn} onPress={() => copy(row.copyValue, i)}>
                         <Ionicons
                           name={copiedIdx === i ? 'checkmark' : 'copy-outline'}
-                          size={15}
-                          color={copiedIdx === i ? '#22C55E' : colors.violet}
+                          size={14}
+                          color={copiedIdx === i ? st.color : p.accent}
                         />
                       </Pressable>
                     ) : null}
                   </View>
-                  {i < rows.length - 1 ? (
-                    <View style={styles.dashWrap}>
-                      <View style={styles.dashLine} />
-                    </View>
-                  ) : null}
                 </View>
               ))}
-            </Animated.View>
+            </Rise>
+
+            <View style={styles.footMark}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={p.accent} />
+              <Text style={styles.footMarkText}>UB3 Pay receipt  {'\u2022'}  ub3.org</Text>
+            </View>
           </View>
         </ViewShot>
       </ScrollView>
@@ -168,73 +216,72 @@ export default function TransactionReceiptScreen({ navigation, route }) {
       <View style={styles.footer}>
         <View style={styles.actionRow}>
           {explorerUrl ? (
-            <Pressable style={({ pressed }) => [styles.actionBtn, styles.explorerBtn, pressed && { opacity: 0.85 }]} onPress={openExplorer}>
+            <Pressable style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.85 }]} onPress={openExplorer}>
+              <LinearGradient colors={['#8B5CF6', '#5B21B6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 18 }]} />
               <Ionicons name="open-outline" size={16} color="#fff" />
               <Text style={styles.explorerLabel} numberOfLines={1} adjustsFontSizeToFit>View on Block Explorer</Text>
             </Pressable>
           ) : null}
           <Pressable
-            style={({ pressed }) => [styles.actionBtn, styles.shareBtn, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [styles.actionBtn, styles.shareBtn, pressed && { opacity: 0.85 }, !ready && { opacity: 0.5 }]}
             onPress={onShare}
-            disabled={sharing}
+            disabled={sharing || !ready}
           >
-            <Ionicons name="share-outline" size={17} color={colors.textPrimary} />
+            <Ionicons name="share-outline" size={17} color={p.accent} />
             <Text style={styles.shareLabel} numberOfLines={1} adjustsFontSizeToFit>{sharing ? 'Preparing...' : 'Share Receipt'}</Text>
           </Pressable>
         </View>
         <PrimaryButton title="Done" onPress={onDone} />
+        <View style={{ height: Math.max(insets.bottom, 10) }} />
       </View>
     </View>
   );
 }
 
-const getStyles = (colors) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  shotWrap: { backgroundColor: colors.bg },
+const getStyles = (p) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: p.base, overflow: 'hidden' },
+  shotWrap: { backgroundColor: p.base },
   card: {
-    borderRadius: 28, overflow: 'hidden', backgroundColor: colors.bgCard,
-    shadowColor: SHADOW, shadowOpacity: 0.25, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 10,
+    borderRadius: 30, overflow: 'hidden', borderWidth: 1, borderColor: p.sheetEdge,
+    shadowColor: '#000', shadowOpacity: p.dark ? 0.45 : 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 10,
   },
-  hero: { backgroundColor: '#4C1D95', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 30, alignItems: 'center', overflow: 'hidden' },
-  glowA: { position: 'absolute', top: -60, right: -50, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.09)' },
-  glowB: { position: 'absolute', bottom: -70, left: -50, width: 210, height: 210, borderRadius: 105, backgroundColor: 'rgba(139,92,246,0.35)' },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', alignSelf: 'stretch', marginBottom: 22 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandLogo: { width: 36, height: 36, borderRadius: 10 },
-  brandText: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  hero: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 26, alignItems: 'center' },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', alignSelf: 'stretch' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brandLogo: { width: 34, height: 34, borderRadius: 10 },
+  brandText: { color: p.text, fontSize: 18, letterSpacing: 0.3 },
   topRightPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 14,
-    paddingHorizontal: 12, paddingVertical: 6, maxWidth: '55%',
+    flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, borderWidth: 1, borderColor: p.keyEdge,
+    backgroundColor: p.keyFill, paddingHorizontal: 12, paddingVertical: 6, maxWidth: '55%',
   },
   topRightImg: { width: 16, height: 16, borderRadius: 8 },
-  topRightText: { color: '#fff', fontSize: 12, fontWeight: '700', flexShrink: 1 },
-  statusCircle: {
-    width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center',
-    shadowOpacity: 0.55, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 10,
-  },
-  statusLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800', letterSpacing: 1.2, marginTop: 14, textTransform: 'uppercase' },
-  amount: { color: '#fff', fontSize: 36, fontWeight: '800', marginTop: 6, maxWidth: '100%' },
-  dateTime: { color: 'rgba(255,255,255,0.72)', fontSize: 13, fontWeight: '600', marginTop: 8 },
-  body: { backgroundColor: colors.bgCard, paddingHorizontal: 22, paddingTop: 28, paddingBottom: 14 },
-  notch: { position: 'absolute', top: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.bg },
-  rowLabel: { fontSize: 12, color: colors.textSecondary, marginBottom: 4 },
-  rowValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 10 },
-  rowValue: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-  copyBtn: {
-    width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(124,58,237,0.14)', alignItems: 'center', justifyContent: 'center',
-  },
-  dashWrap: { height: 1, overflow: 'hidden', marginBottom: 14 },
-  dashLine: { height: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border, borderRadius: 1 },
+  topRightText: { color: p.text, fontSize: 12.5, fontWeight: '600', flexShrink: 1, letterSpacing: 0.2 },
+  sealWrap: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
+  sealRipple: { position: 'absolute', width: 88, height: 88, borderRadius: 44, borderWidth: 2 },
+  seal: { width: 88, height: 88, borderRadius: 44, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  statusLabel: { fontSize: 14, fontWeight: '700', letterSpacing: 0.6, marginTop: 14 },
+  amountRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', marginTop: 8, maxWidth: '100%', gap: 8 },
+  amountSign: { fontSize: 30, fontWeight: '300' },
+  amountCur: { color: p.sub, fontSize: 17, fontWeight: '600', letterSpacing: 0.5 },
+  amountNum: { color: p.text, fontSize: 44, letterSpacing: 0.3, flexShrink: 1 },
+  dateTime: { color: p.sub, fontSize: 13, marginTop: 10, letterSpacing: 0.2 },
+  perf: { height: 24, justifyContent: 'center' },
+  notch: { position: 'absolute', top: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: p.base },
+  dashWrap: { height: 1, overflow: 'hidden', marginHorizontal: 22 },
+  dashLine: { height: 2, borderWidth: 1, borderStyle: 'dashed', borderColor: p.keyEdge, borderRadius: 1 },
+  body: { paddingHorizontal: 22, paddingTop: 10, paddingBottom: 6 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: 14, gap: 16 },
+  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.keyEdge },
+  rowLabel: { color: p.sub, fontSize: 13.5, flexShrink: 0, maxWidth: '40%', letterSpacing: 0.1 },
+  rowRight: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10 },
+  rowValue: { color: p.text, fontSize: 15, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
+  copyBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
+  footMark: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingTop: 10, paddingBottom: 20 },
+  footMarkText: { color: p.sub, fontSize: 12, letterSpacing: 0.3 },
   footer: { paddingHorizontal: 20, paddingTop: 8 },
   actionRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  actionBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 18, paddingHorizontal: 12,
-  },
-  explorerBtn: {
-    backgroundColor: colors.violet,
-    shadowColor: colors.violet, shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 6,
-  },
-  explorerLabel: { color: '#fff', fontWeight: '800', fontSize: 13, flexShrink: 1 },
-  shareBtn: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  shareLabel: { color: colors.textPrimary, fontWeight: '800', fontSize: 13, flexShrink: 1 },
+  actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 18, paddingHorizontal: 12, overflow: 'hidden' },
+  explorerLabel: { color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 },
+  shareBtn: { backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge },
+  shareLabel: { color: p.text, fontWeight: '700', fontSize: 13, flexShrink: 1 },
 });
