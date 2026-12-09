@@ -189,13 +189,13 @@ export default function ActivityScreen({ navigation }) {
           const merged = [
             ...txs.map((t) => ({
               id: t.id, label: t.type === 'ngn_withdrawal' ? 'naira withdrawal' : t.type === 'ngn_transfer' ? (t.direction === 'in' ? 'naira received' : 'naira sent') : t.type.replace(/_/g, ' '), at: t.at, status: t.status,
-              amount: t.amount, symbol: t.symbol, direction: t.direction, chainId: t.chainId, txHash: t.txHash, toAddress: t.toAddress, toUb3Id: t.toUb3Id, fromAddress: t.fromAddress, fromUb3Id: t.fromUb3Id, counterpartyName: t.counterpartyName, fee: t.fee, bankName: t.bankName, accountNumber: t.accountNumber, accountName: t.accountName, reference: t.reference, narration: t.narration, kind: t.kind, fromSymbol: t.fromSymbol, fromAmount: t.fromAmount, toSymbol: t.toSymbol, toAmount: t.toAmount,
+              amount: t.amount, symbol: t.symbol, direction: t.direction, chainId: t.chainId, txHash: t.txHash, toAddress: t.toAddress, toUb3Id: t.toUb3Id, fromAddress: t.fromAddress, fromUb3Id: t.fromUb3Id, counterpartyName: t.counterpartyName, fee: t.fee, bankName: t.bankName, accountNumber: t.accountNumber, accountName: t.accountName, reference: t.reference, narration: t.narration, phone: t.phone, network: t.network, planLabel: t.planLabel, kind: t.kind, fromSymbol: t.fromSymbol, fromAmount: t.fromAmount, toSymbol: t.toSymbol, toAmount: t.toAmount,
             })),
             ...deposits.map((d) => ({
               id: d.id, label: 'naira deposit', at: d.receivedAt, status: d.status,
               amount: d.amountNgn != null ? d.amountNgn : d.amount, symbol: 'NGN', direction: 'in', reference: d.reference, senderName: d.senderName, senderAccount: d.senderAccount, senderBank: d.bankName, grossNgn: d.grossNgn, feeNgn: d.feeNgn, sessionId: d.sessionId, narration: d.narration,
             })),
-            ...(portfolio.activity || []),
+            ...((portfolio.activity || []).filter((a) => !a.phone)),
           ].sort((a, b) => new Date(b.at) - new Date(a.at));
           setItems(merged);
                                 loadedRef.current = true;

@@ -27,6 +27,11 @@ function statusInfo(status, dark) {
 }
 
 // Splits "NGN 1,000.00" or "0.5 SOL" into a small currency part and a big number part.
+function cap(s) {
+  const t = String(s == null ? '' : s);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 function splitAmount(a) {
   const s = String(a == null ? '' : a).trim();
   let m = s.match(/^(NGN|USD|\u20A6|\$)\s*(.+)$/);
@@ -56,6 +61,7 @@ export default function TransactionReceiptScreen({ navigation, route }) {
   const [sharing, setSharing] = useState(false);
   const [ready, setReady] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(-1);
+  const [box, setBox] = useState(null);
   const shotRef = useRef();
   const enter = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0)).current;
@@ -63,6 +69,10 @@ export default function TransactionReceiptScreen({ navigation, route }) {
   const st = statusInfo(status, p.dark);
   const sign = String(amountPrefix || '').trim();
   const amt = splitAmount(amount);
+  const OUT_W = 1440;
+  const shotOpts = box && box.w > 0
+    ? { format: 'png', quality: 1, width: OUT_W, height: Math.round(box.h * OUT_W / box.w) }
+    : { format: 'png', quality: 1 };
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -126,8 +136,8 @@ export default function TransactionReceiptScreen({ navigation, route }) {
         contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <ViewShot ref={shotRef} options={{ format: 'png', quality: 1 }} style={styles.shotWrap}>
-          <View style={styles.card}>
+        <ViewShot ref={shotRef} options={shotOpts} style={styles.shotWrap}>
+          <View style={styles.card} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
             <LinearGradient colors={[p.sheetTop, p.sheetBottom]} style={StyleSheet.absoluteFill} />
             <Glow id="rcCardA" size={300} color={p.glowA} opacity={p.dark ? 0.42 : 0.2} style={{ position: 'absolute', top: -140, right: -110 }} />
             <Glow id="rcCardB" size={280} color={p.glowB} opacity={p.dark ? 0.3 : 0.14} style={{ position: 'absolute', top: 120, left: -150 }} />
@@ -144,7 +154,7 @@ export default function TransactionReceiptScreen({ navigation, route }) {
                   ) : (
                     <Ionicons name={topRightIcon} size={14} color={p.accent} />
                   )}
-                  <Text style={styles.topRightText} numberOfLines={1}>{topRightLabel}</Text>
+                  <Text style={styles.topRightText} numberOfLines={1}>{cap(topRightLabel)}</Text>
                 </View>
               </Rise>
 
@@ -190,7 +200,9 @@ export default function TransactionReceiptScreen({ navigation, route }) {
                 <View key={i} style={[styles.row, i > 0 && styles.rowBorder]}>
                   <Text style={styles.rowLabel}>{row.label}</Text>
                   <View style={styles.rowRight}>
-                    <Text style={styles.rowValue}>{row.value}</Text>
+                    {row.label === 'Type'
+                      ? <Text style={[styles.rowType, serifFont]}>{cap(row.value)}</Text>
+                      : <Text style={styles.rowValue}>{row.value}</Text>}
                     {row.copyValue && !sharing ? (
                       <Pressable hitSlop={8} style={styles.copyBtn} onPress={() => copy(row.copyValue, i)}>
                         <Ionicons
@@ -275,6 +287,7 @@ const getStyles = (p) => StyleSheet.create({
   rowLabel: { color: p.sub, fontSize: 13.5, flexShrink: 0, maxWidth: '40%', letterSpacing: 0.1 },
   rowRight: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 10 },
   rowValue: { color: p.text, fontSize: 15, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
+  rowType: { color: p.accent, fontSize: 18, letterSpacing: 0.3, textAlign: 'right', flexShrink: 1 },
   copyBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
   footMark: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingTop: 10, paddingBottom: 20 },
   footMarkText: { color: p.sub, fontSize: 12, letterSpacing: 0.3 },

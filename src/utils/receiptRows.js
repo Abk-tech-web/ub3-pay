@@ -15,7 +15,7 @@ export function getReceiptParams(item) {
     const idv = String(sentOut ? item.toUb3Id : item.fromUb3Id);
     const idPretty = /^[0-9]{8}$/.test(idv) ? idv.slice(0, 4) + ' ' + idv.slice(4) : '@' + idv;
     rows.push({ label: sentOut ? 'To' : 'From', value: (item.counterpartyName ? item.counterpartyName + ' ' : '') + '(UB3 ID ' + idPretty + ')', copyValue: idv });
-    rows.push({ label: 'Fee', value: 'Free' });
+    rows.push({ label: 'Narration', value: item.narration || 'UB3 Pay transfer' });
     return {
       amountPrefix: sentOut ? '- ' : '+ ',
       amount: 'NGN ' + Number(item.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 }),
