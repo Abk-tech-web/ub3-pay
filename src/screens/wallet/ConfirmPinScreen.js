@@ -19,7 +19,7 @@ function genSessionId() {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const withdrawFee = (n) => (n < 20000 ? 20 : 10 * Math.floor(n / 10000) + 10);
+const withdrawFee = (n) => (n < 20000 ? 30 : 10 * Math.floor(n / 10000) + 10);
 
 const money = (n) => Number(n).toLocaleString('en-NG', { minimumFractionDigits: 2 });
 

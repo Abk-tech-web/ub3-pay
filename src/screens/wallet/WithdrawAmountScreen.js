@@ -7,7 +7,7 @@ import { spacing } from '../../config/theme';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useWallet } from '../../context/WalletContext';
 
-const withdrawFee = (n) => (n < 20000 ? 20 : 10 * Math.floor(n / 10000) + 10);
+const withdrawFee = (n) => (n < 20000 ? 30 : 10 * Math.floor(n / 10000) + 10);
 function maxWithdrawable(bal) {
   const b = Number(bal) || 0;
   let best = 0;
