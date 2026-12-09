@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Animated, Image, Alert, Vibration, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Animated, Easing, Image, Alert, Vibration, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useTheme } from '../context/ThemeContext';
 import { apiPost } from '../services/api';
 import { biometricAvailable, biometricLabel, authenticate, getBioPref, setBioPref } from '../services/biometric';
 import UB3Loader from './UB3Loader';
 import ForgotPinModal from './ForgotPinModal';
+import { usePalette, Aurora, Glow, PinDots, PinKey, Rise, serifFont, lightFont } from './PinParts';
 
 const MSG = {
   PIN_INVALID: 'Wrong PIN. Try again.',
@@ -16,19 +16,22 @@ const MSG = {
 const ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['bio', '0', 'del']];
 
 export default function LockScreen({ uid, onUnlocked, onSignOut }) {
-  const { colors } = useTheme();
+  const p = usePalette();
+  const colors = p.colors;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const styles = getStyles(colors);
-  const KEY = height < 700 ? 60 : 70;
+  const compact = height < 700;
+  const KEY = compact ? 62 : 72;
 
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showErr, setShowErr] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [bio, setBio] = useState({ available: false, enabled: false, label: 'Biometrics', pref: null });
   const shake = useRef(new Animated.Value(0)).current;
-  const pop = useRef(new Animated.Value(0.6)).current;
+  const pop = useRef(new Animated.Value(0.7)).current;
+  const enter = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
 
   const finish = () => {
@@ -44,6 +47,7 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
 
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }).start();
+    Animated.timing(enter, { toValue: 1, duration: 1000, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
     let alive = true;
     (async () => {
       const available = await biometricAvailable();
@@ -91,95 +95,92 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
     }
   };
 
-  const verify = async (p) => {
+  const verify = async (pn) => {
     setBusy(true);
     try {
-      await apiPost('/pin/verify', { pin: p });
+      await apiPost('/pin/verify', { pin: pn });
       setBusy(false);
       afterSuccess();
     } catch (err) {
       setBusy(false);
       const c = (err && (err.code || err.message)) || '';
       if (c === 'PIN_NOT_SET') { finish(); return; }
-      setPin('');
+      setShowErr(true);
       doShake();
       setError(MSG[c] || 'Could not verify. Check your connection and try again.');
+      setTimeout(() => { setPin(''); setShowErr(false); }, 480);
     }
   };
 
   const press = (d) => {
-    if (busy || done.current) return;
+    if (busy || done.current || showErr) return;
     setError('');
     const next = (pin + d).slice(0, 4);
     setPin(next);
     if (next.length === 4) verify(next);
   };
 
-  const back = () => { if (!busy) setPin((p) => p.slice(0, -1)); };
+  const back = () => { if (!busy && !showErr) setPin((x) => x.slice(0, -1)); };
 
   const renderKey = (k) => {
     if (k === 'bio') {
       if (!bio.enabled) return <View key={k} style={{ width: KEY, height: KEY }} />;
       const icon = bio.label.indexOf('Face') === 0 ? 'face-recognition' : 'fingerprint';
       return (
-        <Pressable key={k} onPress={tryBio} style={[styles.key, { width: KEY, height: KEY, borderRadius: KEY / 2 }]}>
-          <MaterialCommunityIcons name={icon} size={30} color={colors.violet} />
-        </Pressable>
+        <PinKey key={k} p={p} size={KEY} onPress={tryBio}>
+          <MaterialCommunityIcons name={icon} size={30} color={p.accent} />
+        </PinKey>
       );
     }
     if (k === 'del') {
       return (
-        <Pressable key={k} onPress={back} style={[styles.keyPlain, { width: KEY, height: KEY }]}>
-          <Feather name="delete" size={24} color={colors.textPrimary} />
-        </Pressable>
+        <PinKey key={k} p={p} size={KEY} plain onPress={back}>
+          <Feather name="delete" size={24} color={p.sub} />
+        </PinKey>
       );
     }
     return (
-      <Pressable
-        key={k}
-        onPress={() => press(k)}
-        style={({ pressed }) => [styles.key, { width: KEY, height: KEY, borderRadius: KEY / 2 }, pressed && { opacity: 0.7 }]}
-      >
-        <Text style={styles.keyText}>{k}</Text>
-      </Pressable>
+      <PinKey key={k} p={p} size={KEY} onPress={() => press(k)}>
+        <Text style={[styles.keyText, lightFont, { color: p.text }]}>{k}</Text>
+      </PinKey>
     );
   };
 
   return (
-    <View style={styles.root}>
-      <View style={[styles.hero, { paddingTop: insets.top + 26 }]}>
-        <View style={styles.glowA} />
-        <View style={styles.glowB} />
-        <Animated.View style={[styles.logoPlate, { transform: [{ scale: pop }] }]}>
-          <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="contain" />
-        </Animated.View>
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.sub}>Enter your PIN to unlock</Text>
-      </View>
+    <View style={[styles.root, { backgroundColor: p.base }]}>
+      <Aurora p={p} />
+      <View style={{ flex: 1, paddingTop: insets.top + (compact ? 22 : 54), paddingBottom: insets.bottom + 18 }}>
+        <Rise enter={enter} at={0} style={{ alignItems: 'center' }}>
+          <Animated.View style={{ alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
+            <Glow id="logoHalo" size={170} color={p.halo} opacity={p.dark ? 0.5 : 0.3} style={{ position: 'absolute' }} />
+            <Image source={require('../../assets/icon.png')} style={[styles.logo, { borderColor: p.keyEdge }]} resizeMode="cover" />
+          </Animated.View>
+          <Text style={[styles.title, serifFont, { color: p.text }]}>Welcome back</Text>
+          <Text style={[styles.sub, { color: p.sub }]}>Enter your PIN to unlock</Text>
+        </Rise>
 
-      <Animated.View style={[styles.dotsRow, { transform: [{ translateX: shake }] }]}>
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} style={[styles.dot, pin.length > i && styles.dotOn]} />
-        ))}
-      </Animated.View>
+        <Rise enter={enter} at={0.2} style={{ marginTop: compact ? 22 : 36 }}>
+          <PinDots p={p} count={pin.length} bad={showErr} shake={shake} />
+        </Rise>
 
-      <View style={styles.msgBox}>
-        {busy ? <UB3Loader size={34} color={colors.violet} /> : error ? <Text style={styles.error}>{error}</Text> : null}
-      </View>
+        <View style={styles.msgBox}>
+          {busy ? <UB3Loader size={34} color={p.accent} /> : error ? <Text style={[styles.error, { color: p.danger }]}>{error}</Text> : null}
+        </View>
 
-      <View style={styles.pad}>
-        {ROWS.map((row, i) => (
-          <View key={i} style={styles.padRow}>{row.map(renderKey)}</View>
-        ))}
-      </View>
+        <Rise enter={enter} at={0.4} style={styles.pad}>
+          {ROWS.map((row, i) => (
+            <View key={i} style={styles.padRow}>{row.map(renderKey)}</View>
+          ))}
+        </Rise>
 
-      <View style={styles.links}>
-        <Pressable onPress={() => setForgot(true)} hitSlop={10}>
-          <Text style={styles.link}>Forgot PIN?</Text>
-        </Pressable>
-        <Pressable onPress={onSignOut} hitSlop={10}>
-          <Text style={[styles.link, { color: colors.textSecondary }]}>Sign out</Text>
-        </Pressable>
+        <Rise enter={enter} at={0.6} style={styles.links}>
+          <Pressable onPress={() => setForgot(true)} hitSlop={12}>
+            <Text style={[styles.link, { color: p.accent }]}>Forgot PIN?</Text>
+          </Pressable>
+          <Pressable onPress={onSignOut} hitSlop={12}>
+            <Text style={[styles.link, { color: p.sub }]}>Sign out</Text>
+          </Pressable>
+        </Rise>
       </View>
 
       {forgot ? (
@@ -193,34 +194,16 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
   );
 }
 
-const getStyles = (colors) => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
-  hero: {
-    backgroundColor: '#4C1D95', paddingBottom: 28, borderBottomLeftRadius: 38, borderBottomRightRadius: 38,
-    overflow: 'hidden', alignItems: 'center',
-  },
-  glowA: { position: 'absolute', top: -60, right: -50, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.09)' },
-  glowB: { position: 'absolute', bottom: -70, left: -50, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(139,92,246,0.35)' },
-  logoPlate: {
-    width: 64, height: 64, borderRadius: 20, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-    shadowColor: '#2a1260', shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8,
-  },
-  logo: { width: 42, height: 42 },
-  title: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
-  sub: { color: 'rgba(255,255,255,0.78)', fontSize: 14, marginTop: 4 },
-  dotsRow: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 28 },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.violet, backgroundColor: 'transparent' },
-  dotOn: { backgroundColor: colors.violet },
+const styles = StyleSheet.create({
+  root: { flex: 1, overflow: 'hidden' },
+  logo: { width: 66, height: 66, borderRadius: 20, borderWidth: 1 },
+  title: { fontSize: 30, letterSpacing: 0.3, marginTop: 22 },
+  sub: { fontSize: 14.5, marginTop: 6, letterSpacing: 0.2 },
   msgBox: { height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
-  error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
-  pad: { alignItems: 'center', gap: 12 },
-  padRow: { flexDirection: 'row', gap: 22 },
-  key: {
-    backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center',
-    shadowColor: '#2a1260', shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 5 }, elevation: 5,
-  },
-  keyPlain: { alignItems: 'center', justifyContent: 'center' },
-  keyText: { color: colors.textPrimary, fontSize: 26, fontWeight: '700' },
-  links: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 40, marginTop: 20 },
-  link: { color: colors.violet, fontSize: 14, fontWeight: '700' },
+  error: { fontSize: 13.5, textAlign: 'center', fontWeight: '500' },
+  pad: { alignItems: 'center', gap: 16 },
+  padRow: { flexDirection: 'row', gap: 26 },
+  keyText: { fontSize: 31 },
+  links: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 44, marginTop: 'auto', paddingTop: 22 },
+  link: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.3 },
 });
