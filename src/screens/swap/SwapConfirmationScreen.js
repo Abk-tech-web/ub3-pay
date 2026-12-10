@@ -56,7 +56,15 @@ export default function SwapConfirmationScreen({ route, navigation }) {
     setPinBusy(true);
     setPhase('processing');
     try {
-      await swapService.executeCryptoToCrypto(quote.quoteId, pin);
+      const execRes = await swapService.executeCryptoToCrypto(quote.quoteId, pin);
+      if (execRes && execRes.pending) {
+        setPinBusy(false);
+        setGateOpen(false);
+        setPhase('idle');
+        if (refreshPortfolio && user) refreshPortfolio(user.uid);
+        Alert.alert('Swap in progress', 'Your ' + quote.fromSymbol + ' has been sent. Your ' + quote.toSymbol + ' will arrive shortly and we will notify you.', [{ text: 'OK', onPress: () => navigation.popToTop() }]);
+        return;
+      }
       setPinBusy(false);
       setGateOpen(false);
       if (refreshPortfolio && user) refreshPortfolio(user.uid);
