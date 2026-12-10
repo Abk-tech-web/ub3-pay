@@ -148,7 +148,7 @@ export default function SwapScreen({ navigation, route }) {
   const overBalance = isPositiveAmount(amount) && parseFloat(amount) > sellBal + 1e-9;
 
   const receiveText = isCryptoToCrypto ? (c2cOk && quote ? formatCrypto(quote.toAmount, buySymbol) : '-') : quote ? (isNgnToCrypto ? formatCrypto(quote.amountCrypto, buySymbol) : formatNgn(quote.amountNgn)) : '0.00';
-  const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' ' + buySymbol + ' \u00B7 1% fee included') : quote && !isCryptoToCrypto
+  const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' ' + buySymbol + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included') : quote && !isCryptoToCrypto
     ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 1% fee included'
     : 'Live P2P rate \u00B7 1% fee included';
   const canContinue = !!quote && (!isCryptoToCrypto || c2cOk);
@@ -266,7 +266,7 @@ export default function SwapScreen({ navigation, route }) {
               <View style={styles.sumDivider} />
               <View style={styles.sumRow}>
                 <Text style={styles.sumLabel}>Fee</Text>
-                <Text style={styles.sumValue}>{quote.feePct}% (included)</Text>
+                <Text style={styles.sumValue}>{quote.feeLabel || (quote.feePct + '%')} (included)</Text>
               </View>
               <View style={styles.sumDivider} />
               <View style={styles.sumRow}>

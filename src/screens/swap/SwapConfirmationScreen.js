@@ -73,7 +73,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
           { label: 'Type', value: 'Crypto Swap' },
           { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
           { label: 'Received', value: formatCrypto(quote.toAmount, quote.toSymbol) },
-          { label: 'Fee', value: quote.feePct + '% (included)' },
+          { label: 'Fee', value: (quote.feeLabel || (quote.feePct + '%')) + ' (included)' },
         ],
         date: new Date().toISOString(),
         status: 'success',
@@ -180,10 +180,10 @@ export default function SwapConfirmationScreen({ route, navigation }) {
             </Text>
           </View>
           <View style={[styles.row, isC2c ? null : { borderBottomWidth: 0 }]}>
-            <Text style={styles.label}>Fee ({isC2c ? quote.feePct : 1}%)</Text>
+            <Text style={styles.label}>{isC2c && quote.feeLabel ? 'Fee' : 'Fee (' + (isC2c ? quote.feePct : 1) + '%)'}</Text>
             <Text style={styles.value}>
               {isC2c
-                ? 'about $' + (quote.usdValue * quote.feePct / 100).toFixed(2)
+                ? (quote.feeLabel ? quote.feeLabel : 'about $' + (quote.usdValue * quote.feePct / 100).toFixed(2))
                 : formatNgn(direction === 'crypto_to_ngn' ? (quote?.amountNgn || 0) / 99 : parseFloat(amount || '0') * 0.01)}
             </Text>
           </View>
