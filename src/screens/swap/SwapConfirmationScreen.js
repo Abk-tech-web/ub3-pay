@@ -66,13 +66,13 @@ export default function SwapConfirmationScreen({ route, navigation }) {
       setTimeout(() => setPhase('idle'), 700);
       navigation.replace('TransactionReceipt', {
         amountPrefix: '+ ',
-        amount: formatCrypto(quote.toAmount, quote.toSymbol) + ' ' + quote.toSymbol,
+        amount: formatCrypto(quote.toAmount, quote.toSymbol),
         topRightLabel: 'Swap',
         topRightIcon: 'swap-horizontal-outline',
         rows: [
           { label: 'Type', value: 'Crypto Swap' },
           { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
-          { label: 'Received', value: formatCrypto(quote.toAmount, quote.toSymbol) + ' ' + quote.toSymbol },
+          { label: 'Received', value: formatCrypto(quote.toAmount, quote.toSymbol) },
           { label: 'Fee', value: quote.feePct + '% (included)' },
         ],
         date: new Date().toISOString(),
@@ -150,7 +150,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
     ? quote.fromAmount + ' ' + quote.fromSymbol
     : direction === 'crypto_to_ngn' ? amount + ' ' + symbol : formatNgn(parseFloat(amount || '0'));
   const receiveText = isC2c
-    ? formatCrypto(quote.toAmount, quote.toSymbol) + ' ' + quote.toSymbol
+    ? formatCrypto(quote.toAmount, quote.toSymbol)
     : direction === 'crypto_to_ngn' ? formatNgn(quote?.amountNgn) : formatCrypto(quote?.amountCrypto, symbol);
 
   return (
@@ -175,7 +175,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
             <Text style={styles.label}>Rate</Text>
             <Text style={styles.value}>
               {isC2c
-                ? '1 ' + quote.fromSymbol + ' \u2248 ' + formatCrypto(quote.rate, quote.toSymbol) + ' ' + quote.toSymbol
+                ? '1 ' + quote.fromSymbol + ' \u2248 ' + formatCrypto(quote.rate, quote.toSymbol)
                 : 'Live P2P rate, 1% fee included'}
             </Text>
           </View>
