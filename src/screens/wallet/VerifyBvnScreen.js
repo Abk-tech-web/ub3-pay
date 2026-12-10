@@ -6,14 +6,46 @@ import {
 import ActivityIndicator from '../../components/UB3Loader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { fetchNigerianBanks } from '../../data/nigerianBanksApi';
 import { useAuth } from '../../context/AuthContext';
 import { apiGet, apiPost } from '../../services/api';
 import ProcessingOverlay from '../../components/ProcessingOverlay';
 
 const SHADOW = '#2a1260';
+const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' });
+const STEPS = ['Identity', 'Bank', 'Address'];
+const HEADINGS = [
+  { t: 'Who are you?', s: 'Enter your names exactly as they appear on your BVN.' },
+  { t: 'Prove it is yours', s: 'Add a bank account in your own name. We match it with your BVN.' },
+  { t: 'Where do you live?', s: 'Your home address, needed to open your account number.' },
+];
+const STATES = [
+  'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta',
+  'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi',
+  'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto',
+  'Taraba', 'Yobe', 'Zamfara',
+];
+
+function Field({ label, styles, colors, right, ...props }) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <View style={{ marginBottom: 18 }}>
+      <Text style={styles.label}>{label}</Text>
+      <View>
+        <TextInput
+          {...props}
+          placeholderTextColor={colors.textSecondary}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setFocus(false)}
+          style={[styles.input, focus && styles.inputFocus, right ? { paddingRight: 64 } : null]}
+        />
+        {right ? <Text style={styles.counter}>{right}</Text> : null}
+      </View>
+    </View>
+  );
+}
 
 function BankRow({ item, index, on, styles, colors, onPress }) {
   const a = useRef(new Animated.Value(0)).current;
@@ -47,6 +79,7 @@ export default function VerifyBvnScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const { user, refreshBvnStatus } = useAuth();
 
+  const [step, setStep] = useState(0);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [bvn, setBvn] = useState('');
@@ -58,6 +91,7 @@ export default function VerifyBvnScreen({ navigation }) {
   const [banks, setBanks] = useState([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [statePicker, setStatePicker] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedBank, setSelectedBank] = useState(null);
   const [accountNumber, setAccountNumber] = useState('');
@@ -71,16 +105,22 @@ export default function VerifyBvnScreen({ navigation }) {
   const [phase, setPhase] = useState(null);
 
   const pop = useRef(new Animated.Value(0.6)).current;
-  const cardFade = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
+  const swap = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     Animated.spring(pop, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }).start();
-    Animated.timing(cardFade, { toValue: 1, duration: 450, delay: 150, useNativeDriver: true }).start();
   }, []);
 
   useEffect(() => {
-    apiGet("/pbank/list").catch(() => ({ banks: [] })).then((d) => {
-    const list = (d && d.banks) || [];
+    Animated.timing(progress, { toValue: step, duration: 380, useNativeDriver: false }).start();
+    swap.setValue(0);
+    Animated.timing(swap, { toValue: 1, duration: 320, useNativeDriver: true }).start();
+  }, [step]);
+
+  useEffect(() => {
+    apiGet('/pbank/list').catch(() => ({ banks: [] })).then((d) => {
+      const list = (d && d.banks) || [];
       setBanks(list);
       setLoadingBanks(false);
     });
@@ -92,6 +132,12 @@ export default function VerifyBvnScreen({ navigation }) {
     return banks.filter((b) => b.name.toLowerCase().includes(q));
   }, [search, banks]);
 
+  const filteredStates = useMemo(() => {
+    if (!search.trim()) return STATES;
+    const q = search.toLowerCase();
+    return STATES.filter((x) => x.toLowerCase().includes(q));
+  }, [search]);
+
   const popular = useMemo(() => {
     const keys = [['access', 'Access'], ['guaranty', 'GTBank'], ['zenith', 'Zenith'], ['first bank', 'First Bank'], ['united bank', 'UBA'], ['opay', 'OPay'], ['kuda', 'Kuda'], ['palmpay', 'PalmPay'], ['moniepoint', 'Moniepoint']];
     const out = [];
@@ -102,8 +148,9 @@ export default function VerifyBvnScreen({ navigation }) {
     return out;
   }, [banks]);
 
-  const closePicker = () => { setPickerVisible(false); setSearch(''); };
+  const closePicker = () => { setPickerVisible(false); setStatePicker(false); setSearch(''); };
   const pickBank = (item) => { setSelectedBank(item); setPickerVisible(false); setSearch(''); };
+  const pickState = (name) => { setStateName(name); setStatePicker(false); setSearch(''); };
 
   useEffect(() => {
     if (accountNumber.length === 10 && selectedBank) {
@@ -121,18 +168,17 @@ export default function VerifyBvnScreen({ navigation }) {
     setResolveError('');
   }, [accountNumber, selectedBank]);
 
-  const canSubmit =
-    firstName.trim() &&
-    lastName.trim() &&
-    bvn.length === 11 &&
-    street.trim().length >= 5 &&
-    city.trim().length >= 2 &&
-    stateName.trim().length >= 2 &&
-    postal.length === 6 &&
-    selectedBank &&
-    accountNumber.length === 10 &&
-    resolvedName &&
-    !submitting;
+  const stepOk = [
+    firstName.trim().length >= 2 && lastName.trim().length >= 2 && bvn.length === 11,
+    !!selectedBank && accountNumber.length === 10 && !!resolvedName && !resolving,
+    street.trim().length >= 5 && city.trim().length >= 2 && stateName.trim().length >= 2 && postal.length === 6,
+  ];
+  const canNext = stepOk[step] && !submitting;
+
+  const onBack = () => {
+    if (submitting) return;
+    if (step > 0) { setSubmitError(''); setStep(step - 1); } else navigation.goBack();
+  };
 
   const onSubmit = async () => {
     setSubmitError('');
@@ -163,6 +209,13 @@ export default function VerifyBvnScreen({ navigation }) {
     }
   };
 
+  const onNext = () => {
+    if (!canNext) return;
+    if (step < 2) setStep(step + 1); else onSubmit();
+  };
+
+  const head = HEADINGS[step];
+
   return (
     <View style={styles.root}>
       <KeyboardAwareScrollView
@@ -172,141 +225,195 @@ export default function VerifyBvnScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+        <LinearGradient colors={['#220B52', '#4C1D95']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 10 }]}>
           <View style={styles.glowA} />
           <View style={styles.glowB} />
+
           <View style={styles.heroTop}>
-            <Pressable onPress={() => navigation.goBack()} hitSlop={10} style={styles.backBtn}>
+            <Pressable onPress={onBack} hitSlop={10} style={styles.backBtn}>
               <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
             </Pressable>
             <Text style={styles.heroTitle}>Verify BVN</Text>
-            <View style={{ width: 38 }} />
+            <Animated.View style={[styles.shield, { transform: [{ scale: pop }] }]}>
+              <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
+            </Animated.View>
           </View>
-          <Animated.View style={[styles.shieldCircle, { transform: [{ scale: pop }] }]}>
-            <Ionicons name="shield-checkmark" size={32} color="#FFFFFF" />
+
+          <View style={styles.stepper}>
+            {STEPS.map((label, i) => {
+              const done = i < step;
+              const active = i === step;
+              return (
+                <React.Fragment key={label}>
+                  <View style={styles.nodeCol}>
+                    <View style={[styles.node, done && styles.nodeDone, active && styles.nodeActive]}>
+                      {done ? (
+                        <Ionicons name="checkmark" size={16} color="#2A0F5C" />
+                      ) : (
+                        <Text style={[styles.nodeNum, active && { color: '#2A0F5C' }]}>{i + 1}</Text>
+                      )}
+                    </View>
+                    <Text style={[styles.nodeLabel, (active || done) && { color: '#FFFFFF' }]}>{label}</Text>
+                  </View>
+                  {i < STEPS.length - 1 ? (
+                    <View style={styles.track}>
+                      <Animated.View
+                        style={[styles.trackFill, {
+                          width: progress.interpolate({ inputRange: [i, i + 1], outputRange: ['0%', '100%'], extrapolate: 'clamp' }),
+                        }]}
+                      />
+                    </View>
+                  ) : null}
+                </React.Fragment>
+              );
+            })}
+          </View>
+
+          <Animated.View style={{ opacity: swap, alignItems: 'center' }}>
+            <Text style={styles.heading}>{head.t}</Text>
+            <Text style={styles.heroSub}>{head.s}</Text>
           </Animated.View>
-          <Text style={styles.heroSub}>
-            We use your Bank Verification Number to confirm your identity before enabling withdrawals, airtime, data, and deposits.
-          </Text>
-        </View>
+        </LinearGradient>
 
-        <Animated.View style={[styles.card, { opacity: cardFade }]}>
-          <Text style={styles.label}>First name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="First name"
-            placeholderTextColor={colors.textSecondary}
-            value={firstName}
-            onChangeText={setFirstName}
-            autoCapitalize="words"
-          />
-
-          <Text style={styles.label}>Last name</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Last name"
-            placeholderTextColor={colors.textSecondary}
-            value={lastName}
-            onChangeText={setLastName}
-            autoCapitalize="words"
-          />
-
-          <Text style={styles.label}>BVN</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="11-digit BVN"
-            placeholderTextColor={colors.textSecondary}
-            value={bvn}
-            onChangeText={(t) => setBvn(t.replace(/\D/g, ''))}
-            keyboardType="number-pad"
-            maxLength={11}
-          />
-
-          <Text style={styles.label}>Bank</Text>
-          <Pressable style={styles.selectField} onPress={() => setPickerVisible(true)}>
-            {selectedBank && selectedBank.logo ? (
-              <Image source={{ uri: selectedBank.logo }} style={styles.selectedLogo} />
-            ) : null}
-            <Text style={[styles.selectFieldText, !selectedBank && { color: colors.textSecondary }]} numberOfLines={1}>
-              {selectedBank ? selectedBank.name : 'Select your bank'}
-            </Text>
-            <Ionicons name="chevron-down" size={18} color={colors.textSecondary} style={{ marginLeft: 'auto' }} />
-          </Pressable>
-
-          <Text style={styles.label}>Account number</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="10-digit account number"
-            placeholderTextColor={colors.textSecondary}
-            value={accountNumber}
-            onChangeText={(t) => setAccountNumber(t.replace(/\D/g, ''))}
-            keyboardType="number-pad"
-            maxLength={10}
-          />
-
-          {resolving ? (
-            <View style={styles.resolvedCard}>
-              <ActivityIndicator size="small" color={colors.violet} />
-              <Text style={[styles.resolvedText, { color: colors.textSecondary }]}>Verifying account...</Text>
-            </View>
-          ) : null}
-          {!resolving && resolveError ? (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={18} color={colors.danger} />
-              <Text style={styles.errorText}>{resolveError}</Text>
-            </View>
-          ) : null}
-          {!resolving && resolvedName ? (
-            <View style={[styles.resolvedCard, styles.resolvedOk]}>
-              <Ionicons name="checkmark-circle" size={20} color="#22C55E" />
-              <Text style={[styles.resolvedText, { fontWeight: '700' }]} numberOfLines={2}>{resolvedName}</Text>
+        <Animated.View
+          style={[styles.card, {
+            opacity: swap,
+            transform: [{ translateX: swap.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }],
+          }]}
+        >
+          {step === 0 ? (
+            <View>
+              <Field label="First name" styles={styles} colors={colors} placeholder="As on your BVN" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
+              <Field label="Last name" styles={styles} colors={colors} placeholder="As on your BVN" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
+              <Field
+                label="BVN"
+                styles={styles}
+                colors={colors}
+                placeholder="11 digits"
+                value={bvn}
+                onChangeText={(t) => setBvn(t.replace(/\D/g, ''))}
+                keyboardType="number-pad"
+                maxLength={11}
+                right={bvn.length + '/11'}
+              />
+              <View style={styles.tip}>
+                <Ionicons name="call-outline" size={16} color={colors.violet} />
+                <Text style={styles.tipText}>Forgot your BVN? Dial *565*0# on the phone number linked to your bank.</Text>
+              </View>
             </View>
           ) : null}
 
-          <Text style={styles.label}>Street address</Text>
-          <TextInput style={styles.input} placeholder="House number and street" placeholderTextColor={colors.textSecondary} value={street} onChangeText={setStreet} autoCapitalize="words" />
-          <Text style={styles.label}>City</Text>
-          <TextInput style={styles.input} placeholder="City" placeholderTextColor={colors.textSecondary} value={city} onChangeText={setCity} autoCapitalize="words" />
-          <Text style={styles.label}>State</Text>
-          <TextInput style={styles.input} placeholder="State" placeholderTextColor={colors.textSecondary} value={stateName} onChangeText={setStateName} autoCapitalize="words" />
-          <Text style={styles.label}>Postal code</Text>
-          <TextInput style={styles.input} placeholder="6-digit postal code" placeholderTextColor={colors.textSecondary} value={postal} onChangeText={(t) => setPostal(t.replace(/[^0-9]/g, ""))} keyboardType="number-pad" maxLength={6} />
+          {step === 1 ? (
+            <View>
+              <Text style={styles.label}>Bank</Text>
+              <Pressable style={styles.selectField} onPress={() => { setSearch(''); setPickerVisible(true); }}>
+                {selectedBank && selectedBank.logo ? (
+                  <Image source={{ uri: selectedBank.logo }} style={styles.selectedLogo} />
+                ) : null}
+                <Text style={[styles.selectFieldText, !selectedBank && { color: colors.textSecondary }]} numberOfLines={1}>
+                  {selectedBank ? selectedBank.name : 'Choose your bank'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color={colors.textSecondary} style={{ marginLeft: 'auto' }} />
+              </Pressable>
 
-          {submitError ? (
-            <View style={[styles.errorBox, { marginTop: 18 }]}>
-              <Ionicons name="alert-circle" size={18} color={colors.danger} />
-              <Text style={styles.errorText}>{submitError}</Text>
+              <Field
+                label="Account number"
+                styles={styles}
+                colors={colors}
+                placeholder="10 digits"
+                value={accountNumber}
+                onChangeText={(t) => setAccountNumber(t.replace(/\D/g, ''))}
+                keyboardType="number-pad"
+                maxLength={10}
+                right={accountNumber.length + '/10'}
+              />
+
+              {resolving ? (
+                <View style={styles.resolvedCard}>
+                  <ActivityIndicator size="small" color={colors.violet} />
+                  <Text style={[styles.resolvedText, { color: colors.textSecondary }]}>Checking account...</Text>
+                </View>
+              ) : null}
+              {!resolving && resolveError ? (
+                <View style={styles.errorBox}>
+                  <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                  <Text style={styles.errorText}>{resolveError}</Text>
+                </View>
+              ) : null}
+              {!resolving && resolvedName ? (
+                <View style={[styles.resolvedCard, styles.resolvedOk]}>
+                  <Ionicons name="checkmark-circle" size={22} color="#22C55E" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.resolvedSmall}>Account holder</Text>
+                    <Text style={[styles.resolvedText, { fontWeight: '800' }]} numberOfLines={2}>{resolvedName}</Text>
+                  </View>
+                </View>
+              ) : null}
+              <View style={[styles.tip, { marginTop: 16 }]}>
+                <Ionicons name="lock-closed-outline" size={16} color={colors.violet} />
+                <Text style={styles.tipText}>We only read the account name. We cannot move money from this account.</Text>
+              </View>
+            </View>
+          ) : null}
+
+          {step === 2 ? (
+            <View>
+              <Field label="Street address" styles={styles} colors={colors} placeholder="House number and street" value={street} onChangeText={setStreet} autoCapitalize="words" />
+              <Field label="City" styles={styles} colors={colors} placeholder="City or town" value={city} onChangeText={setCity} autoCapitalize="words" />
+              <Text style={styles.label}>State</Text>
+              <Pressable style={styles.selectField} onPress={() => { setSearch(''); setStatePicker(true); }}>
+                <Text style={[styles.selectFieldText, !stateName && { color: colors.textSecondary }]} numberOfLines={1}>
+                  {stateName || 'Choose your state'}
+                </Text>
+                <Ionicons name="chevron-down" size={18} color={colors.textSecondary} style={{ marginLeft: 'auto' }} />
+              </Pressable>
+              <Field
+                label="Postal code"
+                styles={styles}
+                colors={colors}
+                placeholder="6 digits"
+                value={postal}
+                onChangeText={(t) => setPostal(t.replace(/[^0-9]/g, ''))}
+                keyboardType="number-pad"
+                maxLength={6}
+                right={postal.length + '/6'}
+              />
+              {submitError ? (
+                <View style={[styles.errorBox, { marginTop: 2 }]}>
+                  <Ionicons name="alert-circle" size={18} color={colors.danger} />
+                  <Text style={styles.errorText}>{submitError}</Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
           <Pressable
-            onPress={onSubmit}
-            disabled={!canSubmit}
-            style={({ pressed }) => [styles.bigBtn, !canSubmit && { opacity: 0.45 }, pressed && { opacity: 0.85 }]}
+            onPress={onNext}
+            disabled={!canNext}
+            style={({ pressed }) => [styles.bigBtn, !canNext && { opacity: 0.4 }, pressed && { opacity: 0.85 }]}
           >
-            <Text style={styles.bigBtnText}>Verify</Text>
+            <Text style={styles.bigBtnText}>{step < 2 ? 'Continue' : 'Verify my identity'}</Text>
+            <Ionicons name={step < 2 ? 'arrow-forward' : 'shield-checkmark'} size={18} color="#fff" style={{ marginLeft: 8 }} />
           </Pressable>
         </Animated.View>
+
+        <Text style={styles.footnote}>Your BVN is used only to confirm who you are.</Text>
       </KeyboardAwareScrollView>
 
-      <Modal
-        visible={pickerVisible}
-        animationType="slide"
-        transparent
-        statusBarTranslucent
-        onRequestClose={closePicker}
-      >
+      <Modal visible={pickerVisible || statePicker} animationType="slide" transparent statusBarTranslucent onRequestClose={closePicker}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable style={styles.modalBackdrop} onPress={closePicker} />
           <View style={styles.modalSheet}>
             <View style={styles.handle} />
             <View style={styles.sheetHead}>
               <View style={styles.sheetBadge}>
-                <Ionicons name="business" size={20} color="#FFFFFF" />
+                <Ionicons name={statePicker ? 'location' : 'business'} size={20} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.modalTitle}>Select your bank</Text>
-                <Text style={styles.modalSub}>{loadingBanks ? 'Loading banks...' : filteredBanks.length + ' banks'}</Text>
+                <Text style={styles.modalTitle}>{statePicker ? 'Choose your state' : 'Choose your bank'}</Text>
+                <Text style={styles.modalSub}>
+                  {statePicker ? filteredStates.length + ' states' : (loadingBanks ? 'Loading banks...' : filteredBanks.length + ' banks')}
+                </Text>
               </View>
               <Pressable onPress={closePicker} hitSlop={10} style={styles.closeBtn}>
                 <Ionicons name="close" size={20} color={colors.textPrimary} />
@@ -317,7 +424,7 @@ export default function VerifyBvnScreen({ navigation }) {
               <Ionicons name="search" size={18} color={colors.textSecondary} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search banks"
+                placeholder={statePicker ? 'Search states' : 'Search banks'}
                 placeholderTextColor={colors.textSecondary}
                 value={search}
                 onChangeText={setSearch}
@@ -330,55 +437,77 @@ export default function VerifyBvnScreen({ navigation }) {
               ) : null}
             </View>
 
-            {!search.trim() && popular.length > 0 && !loadingBanks ? (
-              <View>
-                <Text style={styles.popTitle}>POPULAR</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  style={{ flexGrow: 0, marginBottom: 14 }}
-                  contentContainerStyle={{ paddingRight: 8 }}
-                >
-                  {popular.map((p) => (
-                    <Pressable key={p.bank.code + p.bank.name} style={styles.popChip} onPress={() => pickBank(p.bank)}>
-                      {p.bank.logo ? <Image source={{ uri: p.bank.logo }} style={styles.popLogo} /> : null}
-                      <Text style={styles.popText}>{p.label}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              </View>
-            ) : null}
-
-            {loadingBanks ? (
-              <View style={{ alignItems: 'center', marginTop: 40 }}>
-                <ActivityIndicator size={72} color={colors.violet} />
-              </View>
-            ) : (
+            {statePicker ? (
               <FlatList
                 style={{ flex: 1 }}
-                data={filteredBanks}
+                data={filteredStates}
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: 30 }}
-                keyExtractor={(item) => item.code + item.slug}
-                ListEmptyComponent={(
-                  <View style={styles.emptyBox}>
-                    <Ionicons name="search-outline" size={34} color={colors.textSecondary} />
-                    <Text style={styles.emptyText}>No banks found</Text>
-                  </View>
-                )}
-                renderItem={({ item, index }) => (
-                  <BankRow
-                    item={item}
-                    index={index}
-                    styles={styles}
-                    colors={colors}
-                    on={!!selectedBank && selectedBank.code === item.code && selectedBank.name === item.name}
-                    onPress={() => pickBank(item)}
-                  />
+                keyExtractor={(item) => item}
+                renderItem={({ item }) => (
+                  <Pressable style={({ pressed }) => [styles.bankRow, stateName === item && styles.bankRowOn, pressed && { opacity: 0.85 }]} onPress={() => pickState(item)}>
+                    <View style={styles.bankLogoFallback}>
+                      <Ionicons name="location-outline" size={18} color={colors.textSecondary} />
+                    </View>
+                    <Text style={styles.bankRowText}>{item}</Text>
+                    {stateName === item ? <Ionicons name="checkmark-circle" size={22} color={colors.violet} /> : null}
+                  </Pressable>
                 )}
               />
+            ) : (
+              <View style={{ flex: 1 }}>
+                {!search.trim() && popular.length > 0 && !loadingBanks ? (
+                  <View>
+                    <Text style={styles.popTitle}>POPULAR</Text>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      keyboardShouldPersistTaps="handled"
+                      style={{ flexGrow: 0, marginBottom: 14 }}
+                      contentContainerStyle={{ paddingRight: 8 }}
+                    >
+                      {popular.map((p) => (
+                        <Pressable key={p.bank.code + p.bank.name} style={styles.popChip} onPress={() => pickBank(p.bank)}>
+                          {p.bank.logo ? <Image source={{ uri: p.bank.logo }} style={styles.popLogo} /> : null}
+                          <Text style={styles.popText}>{p.label}</Text>
+                        </Pressable>
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
+
+                {loadingBanks ? (
+                  <View style={{ alignItems: 'center', marginTop: 40 }}>
+                    <ActivityIndicator size={72} color={colors.violet} />
+                  </View>
+                ) : (
+                  <FlatList
+                    style={{ flex: 1 }}
+                    data={filteredBanks}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ paddingBottom: 30 }}
+                    keyExtractor={(item) => item.code + item.slug}
+                    ListEmptyComponent={(
+                      <View style={styles.emptyBox}>
+                        <Ionicons name="search-outline" size={34} color={colors.textSecondary} />
+                        <Text style={styles.emptyText}>No banks found</Text>
+                      </View>
+                    )}
+                    renderItem={({ item, index }) => (
+                      <BankRow
+                        item={item}
+                        index={index}
+                        styles={styles}
+                        colors={colors}
+                        on={!!selectedBank && selectedBank.code === item.code && selectedBank.name === item.name}
+                        onPress={() => pickBank(item)}
+                      />
+                    )}
+                  />
+                )}
+              </View>
             )}
           </View>
         </KeyboardAvoidingView>
@@ -397,50 +526,74 @@ export default function VerifyBvnScreen({ navigation }) {
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: {
-    backgroundColor: '#4C1D95', paddingBottom: 66, borderBottomLeftRadius: 38, borderBottomRightRadius: 38,
+    paddingBottom: 62, borderBottomLeftRadius: 40, borderBottomRightRadius: 40,
     overflow: 'hidden', alignItems: 'center',
   },
-  glowA: { position: 'absolute', top: -60, right: -50, width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.09)' },
-  glowB: { position: 'absolute', bottom: -80, left: -60, width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(139,92,246,0.35)' },
-  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 16, marginBottom: 14 },
-  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
-  shieldCircle: {
-    width: 68, height: 68, borderRadius: 34, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
-    shadowColor: '#A78BFA', shadowOpacity: 0.6, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8,
+  glowA: { position: 'absolute', top: -70, right: -60, width: 230, height: 230, borderRadius: 115, backgroundColor: 'rgba(255,255,255,0.07)' },
+  glowB: { position: 'absolute', bottom: -90, left: -70, width: 250, height: 250, borderRadius: 125, backgroundColor: 'rgba(139,92,246,0.30)' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 16, marginBottom: 18 },
+  backBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', letterSpacing: 0.3 },
+  shield: {
+    width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
   },
-  heroSub: { color: 'rgba(255,255,255,0.82)', fontSize: 13, textAlign: 'center', lineHeight: 19, paddingHorizontal: 30 },
+  stepper: { flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch', paddingHorizontal: 34, marginBottom: 22 },
+  nodeCol: { width: 56, alignItems: 'center' },
+  node: {
+    width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
+  },
+  nodeActive: {
+    backgroundColor: '#FFFFFF', borderColor: '#FFFFFF',
+    shadowColor: '#C4B5FD', shadowOpacity: 0.9, shadowRadius: 12, shadowOffset: { width: 0, height: 0 }, elevation: 8,
+  },
+  nodeDone: { backgroundColor: '#DDD0FF', borderColor: '#DDD0FF' },
+  nodeNum: { color: 'rgba(255,255,255,0.7)', fontSize: 13, fontWeight: '800' },
+  nodeLabel: { color: 'rgba(255,255,255,0.55)', fontSize: 12, fontWeight: '600', marginTop: 7 },
+  track: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 14, overflow: 'hidden' },
+  trackFill: { height: 3, borderRadius: 2, backgroundColor: '#DDD0FF' },
+  heading: { color: '#FFFFFF', fontSize: 30, fontFamily: SERIF, fontWeight: '700', letterSpacing: 0.2, textAlign: 'center' },
+  heroSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13.5, textAlign: 'center', lineHeight: 20, paddingHorizontal: 38, marginTop: 8 },
   card: {
-    marginTop: -40, marginHorizontal: 20, backgroundColor: colors.bgCard, borderRadius: 28, padding: 22,
+    marginTop: -34, marginHorizontal: 18, backgroundColor: colors.bgCard, borderRadius: 28, padding: 22,
     shadowColor: SHADOW, shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 9 }, elevation: 12,
   },
-  label: { color: colors.textSecondary, fontSize: 13, fontWeight: '600', marginBottom: 8, marginTop: 4 },
+  label: { color: colors.textSecondary, fontSize: 13, fontWeight: '600', marginBottom: 8 },
   input: {
-    backgroundColor: colors.bg, color: colors.textPrimary, borderRadius: 16, paddingHorizontal: 16, height: 52,
-    marginBottom: 14, borderWidth: 1, borderColor: colors.border,
+    backgroundColor: colors.bg, color: colors.textPrimary, borderRadius: 16, paddingHorizontal: 16, height: 54,
+    borderWidth: 1.5, borderColor: colors.border, fontSize: 15.5,
   },
+  inputFocus: { borderColor: colors.violet },
+  counter: { position: 'absolute', right: 16, top: 0, height: 54, textAlignVertical: 'center', lineHeight: 54, color: colors.textSecondary, fontSize: 12, fontWeight: '700' },
+  tip: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: 'rgba(124,58,237,0.08)', borderRadius: 14, padding: 12,
+  },
+  tipText: { color: colors.textSecondary, fontSize: 12.5, lineHeight: 18, flex: 1 },
   selectField: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bg, borderRadius: 16, paddingHorizontal: 16,
-    height: 52, marginBottom: 14, borderWidth: 1, borderColor: colors.border,
+    height: 54, marginBottom: 18, borderWidth: 1.5, borderColor: colors.border,
   },
   selectedLogo: { width: 26, height: 26, borderRadius: 13, marginRight: 10 },
-  selectFieldText: { color: colors.textPrimary, fontSize: 15, flexShrink: 1 },
+  selectFieldText: { color: colors.textPrimary, fontSize: 15.5, flexShrink: 1 },
   resolvedCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: 16, padding: 14, marginTop: 2,
+    flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.bg, borderRadius: 16, padding: 14,
   },
   resolvedOk: { backgroundColor: 'rgba(34,197,94,0.12)', borderWidth: 1, borderColor: 'rgba(34,197,94,0.3)' },
-  resolvedText: { color: colors.textPrimary, fontSize: 14, flex: 1 },
+  resolvedSmall: { color: colors.textSecondary, fontSize: 11.5, fontWeight: '600', marginBottom: 2 },
+  resolvedText: { color: colors.textPrimary, fontSize: 14.5, flex: 1 },
   errorBox: {
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(239,68,68,0.12)', borderRadius: 14,
-    paddingHorizontal: 12, paddingVertical: 10, marginTop: 2,
+    paddingHorizontal: 12, paddingVertical: 10,
   },
   errorText: { color: colors.danger, fontSize: 13, flex: 1 },
   bigBtn: {
-    height: 54, borderRadius: 18, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginTop: 22,
+    height: 56, borderRadius: 18, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginTop: 22,
+    flexDirection: 'row',
     shadowColor: colors.violet, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 7,
   },
   bigBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  footnote: { color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginTop: 18, paddingHorizontal: 30 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(20,10,45,0.62)' },
   modalSheet: {
     backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 18, paddingTop: 12, height: '84%',
