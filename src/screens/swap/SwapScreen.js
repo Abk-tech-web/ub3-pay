@@ -138,7 +138,7 @@ export default function SwapScreen({ navigation, route }) {
   const SWAP_CHAIN = { SOL: 'solana', BNB: 'bsc', ETH: 'base', USDC: 'solana', USDT: 'solana' };
   const sellAsset = c2cOk
     ? assets.find((a) => a.symbol === sellSymbol && a.chainId === (sellChain || SWAP_CHAIN[sellSymbol]))
-    : assets.find((a) => a.symbol === sellSymbol);
+    : swapAssets.filter((a) => a.symbol === sellSymbol).sort((x, y) => (parseFloat(y.balance) || 0) - (parseFloat(x.balance) || 0))[0];
   const sellBal = sellAsset ? parseFloat(sellAsset.balance) || 0 : 0;
   const setPct = (p) => {
     if (!sellAsset) return;
