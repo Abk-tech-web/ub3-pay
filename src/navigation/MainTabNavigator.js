@@ -112,6 +112,7 @@ function NairaStackScreen() {
     <NairaStack.Navigator screenOptions={{ headerShown: false }}>
       <NairaStack.Screen name="NairaAccount" component={NairaAccountScreen} />
       <NairaStack.Screen name="DepositHistory" component={DepositHistoryScreen} />
+      <NairaStack.Screen name="VerifyBvn" component={VerifyBvnScreen} />
     </NairaStack.Navigator>
   );
 }
@@ -136,6 +137,7 @@ function ProfileStackScreen() {
         <ProfileStack.Screen name="TransactionLimits" component={TransactionLimitsScreen} />
         <ProfileStack.Screen name="Referral" component={ReferralScreen} />
       <ProfileStack.Screen name="Ub3Id" component={Ub3IdScreen} />
+      <ProfileStack.Screen name="VerifyBvn" component={VerifyBvnScreen} />
       <ProfileStack.Screen name="Support" component={SupportScreen} />
       <ProfileStack.Screen name="SupportAdminChat" component={SupportAdminChatScreen} />
     </ProfileStack.Navigator>
