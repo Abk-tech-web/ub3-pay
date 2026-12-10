@@ -92,6 +92,12 @@ export default function SwapScreen({ navigation, route }) {
   const { portfolio } = useWallet();
   const ngnRate = portfolio.totalUsd > 0 ? portfolio.totalNgn / portfolio.totalUsd : 1600;
   const assets = [{ symbol: 'NGN', balance: portfolio.ngnBalance ?? 0, usdValue: (portfolio.ngnBalance ?? 0) / ngnRate }, ...(portfolio.assets || [])];
+  // Hide stablecoins on Ethereum mainnet: swaps there are not supported yet.
+  const swapAssets = assets.filter((a) => {
+    if (a.symbol !== 'USDC' && a.symbol !== 'USDT') return true;
+    const k = String(a.chainId || '').toLowerCase().replace(/[^a-z]/g, '');
+    return ['ethereum', 'eth', 'mainnet', 'ethereummainnet'].indexOf(k) < 0;
+  });
   const [sellSymbol, setSellSymbol] = useState((route && route.params && route.params.symbol) || 'USDT');
   const [buySymbol, setBuySymbol] = useState('NGN');
   const [amount, setAmount] = useState('');
@@ -319,14 +325,14 @@ export default function SwapScreen({ navigation, route }) {
         visible={pickerFor === 'sell'}
         onClose={() => setPickerFor(null)}
         onSelect={(symbol) => setSellSymbol(symbol)}
-        assets={assets}
+        assets={swapAssets}
         pinnedSymbol="USDT"
       />
       <AssetPickerModal
         visible={pickerFor === 'buy'}
         onClose={() => setPickerFor(null)}
         onSelect={(symbol) => setBuySymbol(symbol)}
-        assets={assets}
+        assets={swapAssets}
         includeNgn
       />
     </View>
