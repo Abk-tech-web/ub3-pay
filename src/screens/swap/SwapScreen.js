@@ -23,6 +23,9 @@ function quoteMessage(e) {
   if (c === 'insufficient_gas') return 'You need a little SOL (Solana) or ETH (Base) in your wallet to pay the network fee for this swap.';
   if (c === 'below_minimum') return 'The minimum swap is about $1.';
   if (c === 'above_maximum') return 'The maximum swap is $2,000.';
+  if (c === 'rate_unavailable') return 'Naira selling is paused right now. Please try again later.';
+  if (c === 'daily_limit_exceeded') return 'You have reached the daily limit for selling to Naira.';
+  if (c === 'ngn_capacity') return 'Naira selling is at capacity for today. Please try again tomorrow.';
   if (c === 'price_unavailable' || c === 'balance_unavailable') return 'Could not get a live price. Please try again.';
   if (c === 'unsupported_pair') return 'This pair is not available yet.';
   return 'Could not get a quote. Please try again.';
@@ -124,13 +127,14 @@ export default function SwapScreen({ navigation, route }) {
   const buyChain = buyNets ? (buyNets.indexOf(buyNet) >= 0 ? buyNet : buyNets[0]) : '';
   const netPill = (on) => ({ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.violet, marginRight: 8, backgroundColor: on ? colors.violet : 'transparent' });
   const c2cOk = isCryptoToCrypto && C2C.indexOf(sellSymbol) >= 0 && C2C.indexOf(buySymbol) >= 0 && sellSymbol !== buySymbol;
+  const ngnSellOk = buySymbol === 'NGN' && ['SOL', 'USDT', 'USDC'].indexOf(sellSymbol) >= 0;
 
   useEffect(() => {
     setQuoteErr('');
     if (!isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
     setQuoting(true);
     const t = setTimeout(() => {
-      (c2cOk ? swapService.quoteCryptoToCrypto(sellSymbol, buySymbol, parseFloat(amount), sellChain, buyChain) : sellSymbol === 'NGN' ? swapService.quoteNgnToCrypto(buySymbol, parseFloat(amount)) : swapService.quoteCryptoToNgn(sellSymbol, parseFloat(amount))).then(setQuote).catch((e) => { setQuote(null); setQuoteErr(quoteMessage(e)); }).finally(() => setQuoting(false));
+      ((c2cOk || ngnSellOk) ? swapService.quoteCryptoToCrypto(sellSymbol, buySymbol, parseFloat(amount), sellChain, ngnSellOk ? '' : buyChain) : sellSymbol === 'NGN' ? swapService.quoteNgnToCrypto(buySymbol, parseFloat(amount)) : swapService.quoteCryptoToNgn(sellSymbol, parseFloat(amount))).then(setQuote).catch((e) => { setQuote(null); setQuoteErr(quoteMessage(e)); }).finally(() => setQuoting(false));
     }, 350);
     return () => clearTimeout(t);
   }, [amount, sellSymbol, buySymbol, sellChain, buyChain]);
@@ -149,7 +153,7 @@ export default function SwapScreen({ navigation, route }) {
 
   const receiveText = isCryptoToCrypto ? (c2cOk && quote ? formatCrypto(quote.toAmount, buySymbol) : '-') : quote ? (isNgnToCrypto ? formatCrypto(quote.amountCrypto, buySymbol) : formatNgn(quote.amountNgn)) : '0.00';
   const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included') : quote && !isCryptoToCrypto
-    ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 1% fee included'
+    ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included'
     : 'Live P2P rate \u00B7 1% fee included';
   const canContinue = !!quote && (!isCryptoToCrypto || c2cOk);
 
