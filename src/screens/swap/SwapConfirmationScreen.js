@@ -24,6 +24,9 @@ function c2cMessage(c) {
   if (c === 'no_liquidity') return 'Not enough liquidity right now. Please try a smaller amount or try again later.';
   if (c === 'insufficient_gas') return 'You need a little SOL (Solana) or ETH (Base) in your wallet to pay the network fee for this swap.';
   if (c === 'swap_in_progress') return 'A swap is already in progress. Please wait a moment.';
+  if (c === 'rate_unavailable') return 'Naira selling is paused right now. Please try again later.';
+  if (c === 'daily_limit_exceeded') return 'You have reached the daily limit for selling to Naira.';
+  if (c === 'ngn_capacity') return 'Naira selling is at capacity for today. Please try again tomorrow.';
   return 'The swap could not be completed. Please try again.';
 }
 
@@ -31,7 +34,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const { direction, symbol, amount, quote } = route.params ?? {};
-  const isC2c = direction === 'crypto_to_crypto';
+  const isC2c = direction === 'crypto_to_crypto' || !!(quote && quote.ngn);
   const { user } = useAuth();
   const { adjustNgnBalance, adjustCryptoBalance, addActivity, refreshPortfolio } = useWallet();
   const [loading, setLoading] = useState(false);
@@ -74,13 +77,13 @@ export default function SwapConfirmationScreen({ route, navigation }) {
       setTimeout(() => setPhase('idle'), 700);
       navigation.replace('TransactionReceipt', {
         amountPrefix: '+ ',
-        amount: formatCrypto(quote.toAmount, quote.toSymbol),
+        amount: quote.ngn ? formatNgn(quote.toAmount) : formatCrypto(quote.toAmount, quote.toSymbol),
         topRightLabel: 'Swap',
         topRightIcon: 'swap-horizontal-outline',
         rows: [
           { label: 'Type', value: 'Crypto Swap' },
           { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
-          { label: 'Received', value: formatCrypto(quote.toAmount, quote.toSymbol) },
+          { label: 'Received', value: quote.ngn ? formatNgn(quote.toAmount) : formatCrypto(quote.toAmount, quote.toSymbol) },
           { label: 'Fee', value: (quote.feeLabel || (quote.feePct + '%')) + ' (included)' },
         ],
         date: new Date().toISOString(),
