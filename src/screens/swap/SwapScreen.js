@@ -127,7 +127,7 @@ export default function SwapScreen({ navigation, route }) {
   const buyChain = buyNets ? (buyNets.indexOf(buyNet) >= 0 ? buyNet : buyNets[0]) : '';
   const netPill = (on) => ({ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.violet, marginRight: 8, backgroundColor: on ? colors.violet : 'transparent' });
   const c2cOk = isCryptoToCrypto && C2C.indexOf(sellSymbol) >= 0 && C2C.indexOf(buySymbol) >= 0 && sellSymbol !== buySymbol;
-  const ngnSellOk = buySymbol === 'NGN' && ['SOL', 'USDT', 'USDC'].indexOf(sellSymbol) >= 0;
+  const ngnSellOk = buySymbol === 'NGN' && ['SOL', 'USDT', 'USDC', 'ETH', 'BNB'].indexOf(sellSymbol) >= 0;
 
   useEffect(() => {
     setQuoteErr('');
