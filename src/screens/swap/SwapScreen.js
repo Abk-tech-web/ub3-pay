@@ -133,10 +133,11 @@ export default function SwapScreen({ navigation, route }) {
     setQuoteErr('');
     if (!isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
     setQuoting(true);
+    let alive = true;
     const t = setTimeout(() => {
-      ((c2cOk || ngnSellOk) ? swapService.quoteCryptoToCrypto(sellSymbol, buySymbol, parseFloat(amount), sellChain, ngnSellOk ? '' : buyChain) : sellSymbol === 'NGN' ? swapService.quoteNgnToCrypto(buySymbol, parseFloat(amount)) : swapService.quoteCryptoToNgn(sellSymbol, parseFloat(amount))).then(setQuote).catch((e) => { setQuote(null); setQuoteErr(quoteMessage(e)); }).finally(() => setQuoting(false));
+      ((c2cOk || ngnSellOk) ? swapService.quoteCryptoToCrypto(sellSymbol, buySymbol, parseFloat(amount), sellChain, ngnSellOk ? '' : buyChain) : sellSymbol === 'NGN' ? swapService.quoteNgnToCrypto(buySymbol, parseFloat(amount)) : swapService.quoteCryptoToNgn(sellSymbol, parseFloat(amount))).then((r) => { if (alive) setQuote(r); }).catch((e) => { if (alive) { setQuote(null); setQuoteErr(quoteMessage(e)); } }).finally(() => { if (alive) setQuoting(false); });
     }, 350);
-    return () => clearTimeout(t);
+    return () => { alive = false; clearTimeout(t); };
   }, [amount, sellSymbol, buySymbol, sellChain, buyChain]);
 
   const SWAP_CHAIN = { SOL: 'solana', BNB: 'bsc', ETH: 'base', USDC: 'solana', USDT: 'solana' };
@@ -232,7 +233,7 @@ export default function SwapScreen({ navigation, route }) {
           <Reveal index={1} style={styles.card}>
             <View style={styles.cardTopRow}>
               <Text style={styles.cardLabel}>You get</Text>
-              {quote && !isCryptoToCrypto ? <Text style={styles.balanceText}>after 1% fee</Text> : null}
+              {quote && !isCryptoToCrypto ? <Text style={styles.balanceText}>after {quote.feeLabel || '1%'} fee</Text> : null}
             </View>
             <View style={styles.cardMainRow}>
               <Pressable style={styles.assetChip} onPress={() => setPickerFor('buy')}>
@@ -304,7 +305,7 @@ export default function SwapScreen({ navigation, route }) {
               <View style={styles.sumDivider} />
               <View style={styles.sumRow}>
                 <Text style={styles.sumLabel}>Fee</Text>
-                <Text style={styles.sumValue}>1% (included)</Text>
+                <Text style={styles.sumValue}>{quote.feeLabel || '1%'} (included)</Text>
               </View>
               <View style={styles.sumDivider} />
               <View style={styles.sumRow}>
