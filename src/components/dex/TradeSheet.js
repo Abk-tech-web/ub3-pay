@@ -105,10 +105,13 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
   };
 
   const part = (f) => {
-    if (!buying && f === 1) return edit(num(holding, 9).replace(/,/g, ''), true);
+    Vibration.vibrate(8);
+    if (!(balance > 0)) { clear(); setAmount(''); setError('You have no ' + unit + ' to use here.'); return; }
+    if (!buying && f === 1) return edit(String(holding), true);
     const usable = buying && paySym === 'SOL' ? Math.max(0, balance - GAS) : balance;
     const v = Math.floor(usable * f * 1e6) / 1e6;
-    return edit(v > 0 ? v.toFixed(6).replace(/\.?0+$/, '') : '');
+    if (!(v > 0)) { clear(); setAmount(''); setError('Keep about ' + GAS + ' SOL for network costs. Add more SOL to trade.'); return; }
+    return edit(v.toFixed(6).replace(/\.?0+$/, ''));
   };
 
   const onPin = async (pin) => {
@@ -203,7 +206,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
 
         <View style={styles.row}>
           {[['25%', 0.25], ['50%', 0.5], ['Max', 1]].map(([l, f]) => (
-            <Pressable key={l} onPress={() => part(f)} style={styles.chip}><Text style={styles.chipText}>{l}</Text></Pressable>
+            <Pressable key={l} onPress={() => part(f)} hitSlop={6} style={({ pressed }) => [styles.chip, pressed && { backgroundColor: p.keyEdge }]}><Text style={styles.chipText}>{l}</Text></Pressable>
           ))}
         </View>
 
