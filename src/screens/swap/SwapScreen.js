@@ -148,7 +148,9 @@ export default function SwapScreen({ navigation, route }) {
   const setPct = (p) => {
     if (!sellAsset) return;
     const dec = sellSymbol === 'NGN' ? 2 : 6;
-    setAmount(String(parseFloat((sellBal * p).toFixed(dec))));
+    const reserve = ({ SOL: 0.003, ETH: 0.0001, BNB: 0.001 })[sellSymbol] || 0;
+    const usable = Math.max(0, Math.min(sellBal * p, sellBal - reserve));
+    setAmount(String(parseFloat(usable.toFixed(dec))));
   };
   const overBalance = isPositiveAmount(amount) && parseFloat(amount) > sellBal + 1e-9;
 
