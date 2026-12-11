@@ -31,8 +31,9 @@ export default function NairaAccountScreen({ navigation }) {
   const { portfolio } = useWallet();
   const [copied, setCopied] = useState(false);
   const [feePct, setFeePct] = useState(null);
+  const [feeCap, setFeeCap] = useState(0);
   useEffect(() => {
-    apiGet("/deposit-fee").then((d) => { if (d && d.percent != null) setFeePct(d.percent); }).catch(() => {});
+    apiGet("/deposit-fee").then((d) => { if (d && d.percent != null) { setFeePct(d.percent); setFeeCap(Number(d.cap) || 0); } }).catch(() => {});
   }, []);
 
   const accountName = ((user && user.firstName) || '') + ' ' + ((user && user.lastName) || '');
@@ -159,7 +160,7 @@ export default function NairaAccountScreen({ navigation }) {
                 <View style={styles.detailIcon}><Feather name="info" size={17} color={colors.violet} /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.detailLabel}>Deposit fee</Text>
-                  <Text style={styles.detailValue}>{feePct}% is deducted from every deposit</Text>
+                  <Text style={styles.detailValue}>{feePct}% is deducted from every deposit{feeCap > 0 ? ' (maximum \u20A6' + feeCap.toLocaleString('en-NG') + ')' : ''}</Text>
                 </View>
               </View>
             </Reveal>
