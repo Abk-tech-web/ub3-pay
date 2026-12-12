@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, RefreshControl, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { Glow } from '../PinParts';
 import { Coin, INK, GOLD, serif, num, UP, DOWN } from './kit';
@@ -17,7 +18,22 @@ const signed = (n) => {
 };
 const pctText = (n) => (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%';
 
-export default function MyTokens({ tokens, total, error, refreshing, onRefresh, onOpen, onMarket }) {
+function AddressChip({ address, styles, colors }) {
+  const [done, setDone] = useState(false);
+  if (!address) return null;
+  const short = address.slice(0, 5) + '...' + address.slice(-5);
+  const copy = async () => {
+    try { await Clipboard.setStringAsync(address); setDone(true); setTimeout(() => setDone(false), 1600); } catch (e) { /* ignore */ }
+  };
+  return (
+    <Pressable onPress={copy} style={styles.addr}>
+      <Text style={styles.addrText}>Solana wallet  {short}</Text>
+      <Feather name={done ? 'check' : 'copy'} size={13} color={done ? '#34D399' : GOLD} />
+    </Pressable>
+  );
+}
+
+export default function MyTokens({ tokens, total, address, error, refreshing, onRefresh, onOpen, onMarket }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [sort, setSort] = useState('value');
@@ -47,9 +63,10 @@ export default function MyTokens({ tokens, total, error, refreshing, onRefresh, 
   if (!tokens.length) {
     return (
       <ScrollView refreshControl={refresh} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
-        <View style={styles.emptyIcon}><Feather name="briefcase" size={34} color={colors.violet} /></View>
-        <Text style={[styles.emptyTitle, serif]}>No tokens yet</Text>
-        <Text style={styles.empty}>Tokens you buy here appear in this list, with your profit or loss on each one.</Text>
+        <View style={styles.emptyIcon}><Ionicons name="wallet-outline" size={38} color={colors.violet} /></View>
+        <Text style={[styles.emptyTitle, serif]}>Your token wallet is empty</Text>
+        <Text style={styles.empty}>Every token you buy in Dex is kept here, in your own Solana wallet, with your profit or loss on each one.</Text>
+        <View style={{ marginTop: 16 }}><AddressChip address={address} styles={styles} colors={colors} /></View>
         <Pressable onPress={onMarket} style={styles.cta}><Feather name="bar-chart-2" size={16} color="#fff" /><Text style={styles.ctaText}>Explore the market</Text></Pressable>
       </ScrollView>
     );
@@ -62,7 +79,14 @@ export default function MyTokens({ tokens, total, error, refreshing, onRefresh, 
           {[50, 90, 130].map((r) => <Circle key={r} cx={260} cy={0} r={r} stroke={GOLD} strokeOpacity={0.16} strokeWidth={1} fill="none" />)}
         </Svg>
         <Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} style={{ position: 'absolute', top: -110, left: -90 }} />
-        <Text style={styles.heroLabel}>Portfolio value</Text>
+        <View style={styles.heroHead}>
+          <View style={styles.walletBadge}><Ionicons name="wallet-outline" size={18} color={GOLD} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroTitle}>Token wallet</Text>
+            <Text style={styles.heroSmall}>Every token you buy in Dex is kept here</Text>
+          </View>
+        </View>
+        <Text style={styles.heroLabel}>Total value</Text>
         <Text style={[styles.heroValue, serif]} numberOfLines={1} adjustsFontSizeToFit>{money(total != null ? total : sum)}</Text>
         {tracked.length ? (
           <View style={styles.pnlLine}>
@@ -74,6 +98,7 @@ export default function MyTokens({ tokens, total, error, refreshing, onRefresh, 
           </View>
         ) : <Text style={styles.heroNote}>Buy a token here to see your profit and loss</Text>}
 
+        <View style={{ marginTop: 14, alignSelf: 'flex-start' }}><AddressChip address={address} styles={styles} colors={colors} /></View>
         {sum > 0 ? (
           <View style={{ marginTop: 20 }}>
             <View style={styles.bar}>
@@ -92,7 +117,7 @@ export default function MyTokens({ tokens, total, error, refreshing, onRefresh, 
       </LinearGradient>
 
       <View style={styles.head}>
-        <Text style={[styles.heading, serif]}>Your holdings</Text>
+        <Text style={[styles.heading, serif]}>Tokens in your wallet</Text>
         <Text style={styles.count}>{tokens.length} {tokens.length === 1 ? 'token' : 'tokens'}</Text>
       </View>
       {tokens.length > 1 ? (
@@ -149,6 +174,12 @@ export default function MyTokens({ tokens, total, error, refreshing, onRefresh, 
 const getStyles = (colors) => StyleSheet.create({
   hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 28, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(232,217,176,0.22)' },
   rings: { position: 'absolute', top: 0, right: 0 },
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
+  walletBadge: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(232,217,176,0.45)', backgroundColor: 'rgba(255,255,255,0.07)', alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { color: '#fff', fontSize: 17, fontWeight: '900' },
+  heroSmall: { color: 'rgba(255,255,255,0.65)', fontSize: 12, marginTop: 2 },
+  addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.28)' },
+  addrText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700' },
   heroLabel: { color: GOLD, fontSize: 13 },
   heroValue: { color: '#fff', fontSize: 44, marginTop: 6 },
   pnlLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 10 },
