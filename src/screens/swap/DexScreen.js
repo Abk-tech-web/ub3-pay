@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
+import ChainIcon from '../../components/dex/ChainIcon';
 import MyTokens from '../../components/dex/MyTokens';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
@@ -113,6 +114,7 @@ export default function DexScreen({ navigation }) {
         <View style={styles.chains}>
           {CHAINS.map(([k, label]) => (
             <Pressable key={k} onPress={() => { setChain(k); setQuery(''); setMode('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
+              <ChainIcon chain={k} label={label} size={20} />
               <Text style={[styles.chainText, chain === k && { color: '#1B1033' }]}>{label}</Text>
             </Pressable>
           ))}
@@ -188,7 +190,7 @@ const getStyles = (colors) => StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, height: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.28)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
   chains: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  chain: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
+  chain: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 16, paddingVertical: 7, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
   chainOn: { backgroundColor: GOLD, borderColor: GOLD },
   chainText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800' },
   modeWrap: { paddingHorizontal: 20, marginTop: 18 },
