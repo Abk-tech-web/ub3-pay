@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import { Coin, INK, GOLD, serif, UP, DOWN } from '../../components/dex/kit';
-import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, checkConnection, trackerError } from '../../services/trackerService';
+import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, checkConnection, getConnection, trackerError } from '../../services/trackerService';
 import { ago } from '../../services/communityService';
 
 const KIND = {
@@ -48,6 +48,7 @@ export default function TrackerScreen({ navigation }) {
       setLimit(f.limit || 10);
       setShareState(!!f.share);
       setError('');
+      getConnection().then(setConn).catch(() => {});
     } catch (e) { setError(trackerError(e)); setAlerts((x) => x || []); setFollows((x) => x || []); }
     finally { setRefreshing(false); }
   }, []);
@@ -176,6 +177,9 @@ export default function TrackerScreen({ navigation }) {
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.walletName}>{conn ? (conn.live ? 'Live. Alerts are on' : 'Not connected') : 'Connection'}</Text>
                   <Text style={styles.sub}>{conn ? (conn.live ? conn.watching + (conn.watching === 1 ? ' wallet is' : ' wallets are') + ' being watched.' : (conn.error || 'Could not connect.')) : 'Tap Check to make sure alerts can reach you.'}</Text>
+                  {conn ? <Text style={styles.sub}>{conn.lastHookAt ? 'Last data received ' + ago(conn.lastHookAt) + ' (' + conn.hookCount + ' total)' : 'No data received from the network yet.'}</Text> : null}
+                  {conn && conn.rejected ? <Text style={[styles.sub, { color: DOWN }]}>{conn.rejected} deliveries were rejected. Tap Check, then ask support.</Text> : null}
+                  {conn && conn.lastSkip ? <Text style={styles.sub}>Last ignored {ago(conn.lastSkip.at)}: {conn.lastSkip.why}</Text> : null}
                 </View>
                 <Pressable onPress={check} disabled={checking} style={[styles.checkBtn, checking && { opacity: 0.5 }]}><Text style={styles.checkText}>{checking ? 'Checking' : 'Check'}</Text></Pressable>
               </View>

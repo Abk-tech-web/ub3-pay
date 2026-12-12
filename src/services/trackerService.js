@@ -24,3 +24,4 @@ export const trackerError = (e) => {
   return map[c] || 'Something went wrong. Try again.';
 };
 export const checkConnection = () => apiPost('/tracker/resync', {});
+export const getConnection = () => apiGet('/tracker/connection');
