@@ -80,6 +80,7 @@ export default function PnlShare({ card }) {
   const [showUsd, setShowUsd] = useState(true);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
+  const [good, setGood] = useState(false);
   const shot = useRef(null);
   const { user } = useAuth();
   const fullName = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
@@ -90,6 +91,7 @@ export default function PnlShare({ card }) {
   const save = async () => {
     setBusy(true);
     setNote('');
+    setGood(false);
     try {
       const uri = await shot.current.capture();
       let ML = null;
@@ -102,8 +104,8 @@ export default function PnlShare({ card }) {
           else { setNote('Allow photo access in your phone settings to save the card.'); return; }
         } catch (e) { saved = false; }
       }
-      if (saved) setNote('Saved to your gallery.');
-      else if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save your PnL card' }); setNote('Pick Save to device from the list.'); }
+      if (saved) { setGood(true); setNote('Saved to your gallery.'); }
+      else if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save your PnL card' }); setGood(true); setNote('Pick Save to device from the list.'); }
       else setNote('Could not save on this phone.');
     } catch (e) {
       setNote('Could not make the image. Try again.');
@@ -115,6 +117,7 @@ export default function PnlShare({ card }) {
   const share = async () => {
     setBusy(true);
     setNote('');
+    setGood(false);
     try {
       const uri = await shot.current.capture();
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your PnL' });
@@ -156,7 +159,7 @@ export default function PnlShare({ card }) {
           <Text style={{ color: p.sub, fontSize: 13 }}>Show my name and photo on the card</Text>
         </Pressable>
       ) : null}
-      {note ? <Text style={[styles.note, { color: p.danger }]}>{note}</Text> : null}
+      {note ? <Text style={[styles.note, { color: good ? '#34D399' : p.danger }]}>{note}</Text> : null}
     </View>
   );
 }

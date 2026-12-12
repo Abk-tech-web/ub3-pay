@@ -128,9 +128,9 @@ export default function BalanceCard({ totalUsd, totalNgn, totalPnl24hUsd = 0, st
           <View style={styles.headerRow}>
             <View style={styles.brand}>
               <View style={styles.logoPlate}>
-                <Image source={require('../../assets/icon.png')} style={styles.logo} resizeMode="cover" />
+                <Image source={require('./dex/ub3-logo.png')} style={styles.logoWide} resizeMode="contain" />
               </View>
-              <Text style={styles.brandText}>UB3 Pay</Text>
+              <Text style={styles.brandText}>Pay</Text>
             </View>
             <View style={styles.icons}>
               <Pressable onPress={() => navigation && navigation.navigate('AccountSnapshot')} style={styles.cardIconBtn} hitSlop={8}>
@@ -196,9 +196,10 @@ const styles = StyleSheet.create({
   sheen: { position: 'absolute', top: -60, bottom: -60, width: 50, backgroundColor: 'rgba(255,255,255,0.07)' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  logoPlate: { width: 28, height: 28, borderRadius: 9, backgroundColor: '#fff', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  logoPlate: { width: 92, height: 42, borderRadius: 12, backgroundColor: '#000', borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  logoWide: { width: 84, height: 38 },
   logo: { width: 28, height: 28 },
-  brandText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 0.3 },
+  brandText: { color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: 0.3 },
   icons: { flexDirection: 'row', gap: 8 },
   cardIconBtn: {
     width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
