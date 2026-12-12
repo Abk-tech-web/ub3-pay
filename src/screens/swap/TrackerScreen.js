@@ -1,0 +1,242 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, Pressable, ScrollView, TextInput, Switch, Modal, RefreshControl, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import { useTheme } from '../../context/ThemeContext';
+import ActivityIndicator from '../../components/UB3Loader';
+import { Glow } from '../../components/PinParts';
+import { Coin, INK, GOLD, serif, UP, DOWN } from '../../components/dex/kit';
+import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, trackerError } from '../../services/trackerService';
+import { ago } from '../../services/communityService';
+
+const KIND = {
+  buy: { icon: 'arrow-down-left', color: UP, label: 'Buy' },
+  sell: { icon: 'arrow-up-right', color: DOWN, label: 'Sell' },
+  swap: { icon: 'repeat', color: '#A78BFA', label: 'Swap' },
+  send: { icon: 'send', color: '#F59E0B', label: 'Send' },
+  receive: { icon: 'download', color: '#38BDF8', label: 'Receive' },
+};
+const SOURCE = { leader: 'Leader', member: 'Member', custom: 'Pasted address' };
+const TYPES = [['buy', 'Buys'], ['sell', 'Sells'], ['swap', 'Swaps'], ['send', 'Sends'], ['receive', 'Receives']];
+
+export default function TrackerScreen({ navigation }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState('alerts');
+  const [alerts, setAlerts] = useState(null);
+  const [follows, setFollows] = useState(null);
+  const [limit, setLimit] = useState(10);
+  const [share, setShareState] = useState(false);
+  const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [address, setAddress] = useState('');
+  const [label, setLabel] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(null);
+  const marked = useRef(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [a, f] = await Promise.all([getAlerts(), getFollows()]);
+      setAlerts(a.alerts || []);
+      setFollows(f.follows || []);
+      setLimit(f.limit || 10);
+      setShareState(!!f.share);
+      setError('');
+    } catch (e) { setError(trackerError(e)); setAlerts((x) => x || []); setFollows((x) => x || []); }
+    finally { setRefreshing(false); }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 20000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  useEffect(() => {
+    if (tab === 'alerts' && alerts && alerts.some((a) => !a.read) && !marked.current) {
+      marked.current = true;
+      markRead().catch(() => {}).finally(() => { setTimeout(() => { marked.current = false; }, 4000); });
+    }
+  }, [tab, alerts]);
+
+  const add = async () => {
+    setBusy(true); setError('');
+    try { await followAddress(address.trim(), label.trim()); setAddress(''); setLabel(''); await load(); setTab('wallets'); }
+    catch (e) { setError(trackerError(e)); }
+    finally { setBusy(false); }
+  };
+  const toggleShare = async (v) => {
+    setShareState(v);
+    try { await setShare(v); } catch (e) { setShareState(!v); setError(trackerError(e)); }
+  };
+  const patch = async (f, body) => {
+    try { await followSettings(Object.assign({ address: f.address }, body)); await load(); setEdit((cur) => (cur ? Object.assign({}, cur, body, body.types ? { types: Object.assign({}, cur.types, body.types) } : {}) : cur)); }
+    catch (e) { setError(trackerError(e)); }
+  };
+  const remove = async (f) => {
+    try { await unfollowWallet(f.address); setEdit(null); await load(); } catch (e) { setError(trackerError(e)); }
+  };
+
+  const loading = alerts == null || follows == null;
+  const unread = (alerts || []).filter((a) => !a.read).length;
+
+  return (
+    <View style={styles.root}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={() => { setRefreshing(true); load(); }} />}
+      >
+        <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+          <Glow id="trkGlow" size={300} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
+          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          <Text style={[styles.title, serif]}>Wallet tracker</Text>
+          <Text style={styles.heroSub}>Follow any Solana wallet and get an alert the moment it buys, sells, swaps, sends or receives.</Text>
+        </LinearGradient>
+
+        <View style={styles.seg}>
+          {[['alerts', 'Alerts', 'bell'], ['wallets', 'Wallets', 'eye']].map(([k, l, icon]) => (
+            <Pressable key={k} onPress={() => setTab(k)} style={[styles.segItem, tab === k && styles.segOn]}>
+              <Feather name={icon} size={15} color={tab === k ? '#fff' : colors.textSecondary} />
+              <Text style={[styles.segText, tab === k && { color: '#fff' }]}>{l}{k === 'alerts' && unread ? '  ' + unread : ''}</Text>
+            </Pressable>
+          ))}
+        </View>
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {loading ? <View style={{ marginTop: 40, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : null}
+
+        {!loading && tab === 'alerts' ? (
+          !alerts.length ? (
+            <View style={styles.emptyWrap}>
+              <View style={styles.emptyIcon}><Feather name="bell" size={30} color={colors.violet} /></View>
+              <Text style={[styles.emptyTitle, serif]}>No alerts yet</Text>
+              <Text style={styles.empty}>{follows.length ? 'When a wallet you follow makes a move, it shows up here and on your phone.' : 'Follow a wallet first. Paste an address, or open a community and tap Track on a member.'}</Text>
+              {!follows.length ? <Pressable onPress={() => setTab('wallets')} style={styles.cta}><Text style={styles.ctaText}>Follow a wallet</Text></Pressable> : null}
+            </View>
+          ) : alerts.map((a, i) => {
+            const k = KIND[a.type] || KIND.swap;
+            return (
+              <Pressable key={a.sig + i} onPress={() => a.mint && a.type !== 'send' && a.type !== 'receive' ? navigation.navigate('DexToken', { mint: a.mint, token: { mint: a.mint, symbol: a.symbol, icon: a.icon, chain: 'solana' }, chain: 'solana' }) : null} style={styles.alert}>
+                <View style={{ width: 46 }}>
+                  <Coin token={{ symbol: a.symbol, icon: a.icon }} size={44} />
+                  <View style={[styles.kind, { backgroundColor: k.color }]}><Feather name={k.icon} size={11} color="#fff" /></View>
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.alertText}>{a.text}</Text>
+                  <Text style={styles.sub}>{k.label} · {ago(a.at)}</Text>
+                </View>
+                {!a.read ? <View style={styles.dot} /> : null}
+              </Pressable>
+            );
+          })
+        ) : null}
+
+        {!loading && tab === 'wallets' ? (
+          <>
+            <View style={styles.card}>
+              <Text style={[styles.heading, serif]}>Follow a wallet</Text>
+              <Text style={styles.label}>Wallet address</Text>
+              <TextInput value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} placeholder="Paste a Solana address" placeholderTextColor={colors.textSecondary} style={styles.input} />
+              <Text style={styles.label}>Name (optional)</Text>
+              <TextInput value={label} onChangeText={setLabel} maxLength={24} placeholder="Whale 1" placeholderTextColor={colors.textSecondary} style={styles.input} />
+              <Pressable onPress={add} disabled={busy || address.trim().length < 32} style={[styles.cta, { alignSelf: 'stretch', marginTop: 16 }, (busy || address.trim().length < 32) && { opacity: 0.45 }]}>
+                <Feather name="eye" size={16} color="#fff" /><Text style={styles.ctaText}>{busy ? 'Adding' : 'Start tracking'}</Text>
+              </Pressable>
+              <Text style={styles.sub}>{follows.length} of {limit} wallets</Text>
+            </View>
+
+            {follows.map((f) => (
+              <Pressable key={f.address} onPress={() => setEdit(f)} style={styles.wallet}>
+                <View style={styles.walletIcon}><Feather name="eye" size={18} color={colors.violet} /></View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.walletName} numberOfLines={1}>{f.label}</Text>
+                  <Text style={styles.sub}>{f.address.slice(0, 5)}...{f.address.slice(-5)} · {SOURCE[f.source] || 'Wallet'}</Text>
+                </View>
+                {f.muted ? <Feather name="bell-off" size={16} color={colors.textSecondary} /> : <Feather name="chevron-right" size={18} color={colors.textSecondary} />}
+              </Pressable>
+            ))}
+            {!follows.length ? <Text style={styles.empty}>You are not following any wallet yet.</Text> : null}
+
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <Text style={styles.walletName}>Let others track my wallet</Text>
+                  <Text style={styles.sub}>Off by default. When on, people in your communities can follow your buys, sells and transfers. You can turn it off any time.</Text>
+                </View>
+                <Switch value={share} onValueChange={toggleShare} trackColor={{ true: colors.violet }} />
+              </View>
+            </View>
+          </>
+        ) : null}
+      </ScrollView>
+
+      <Modal visible={!!edit} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
+        {edit ? (
+          <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+            <Text style={[styles.heading, serif]}>{edit.label}</Text>
+            <Pressable onPress={() => Clipboard.setStringAsync(edit.address)} style={styles.copy}>
+              <Text style={styles.sub} numberOfLines={1}>{edit.address}</Text><Feather name="copy" size={14} color={GOLD} />
+            </Pressable>
+            <View style={styles.switchRow}>
+              <Text style={[styles.walletName, { flex: 1 }]}>Pause alerts</Text>
+              <Switch value={!!edit.muted} onValueChange={(v) => patch(edit, { muted: v })} trackColor={{ true: colors.violet }} />
+            </View>
+            <Text style={[styles.label, { marginTop: 16 }]}>Tell me about</Text>
+            {TYPES.map(([k, l]) => (
+              <View key={k} style={styles.switchRow}>
+                <Feather name={KIND[k].icon} size={16} color={KIND[k].color} />
+                <Text style={[styles.walletName, { flex: 1, marginLeft: 10 }]}>{l}</Text>
+                <Switch value={!edit.types || edit.types[k] !== false} onValueChange={(v) => patch(edit, { types: { [k]: v } })} trackColor={{ true: colors.violet }} />
+              </View>
+            ))}
+            <Pressable onPress={() => remove(edit)} style={styles.remove}><Feather name="trash-2" size={16} color={DOWN} /><Text style={styles.removeText}>Stop tracking</Text></Pressable>
+          </View>
+        ) : null}
+      </Modal>
+    </View>
+  );
+}
+
+const getStyles = (colors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  hero: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  title: { color: '#fff', fontSize: 30, marginTop: 18 },
+  heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20, marginTop: 8 },
+  seg: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, backgroundColor: colors.bgCard, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.border },
+  segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 42, borderRadius: 18 },
+  segOn: { backgroundColor: colors.violet },
+  segText: { color: colors.textSecondary, fontSize: 14, fontWeight: '800' },
+  error: { color: DOWN, textAlign: 'center', marginTop: 14, paddingHorizontal: 30, lineHeight: 19 },
+  alert: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  kind: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
+  alertText: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  sub: { color: colors.textSecondary, fontSize: 12, marginTop: 3, lineHeight: 17 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.violet, marginLeft: 8 },
+  emptyWrap: { alignItems: 'center', paddingTop: 50, paddingHorizontal: 36 },
+  emptyIcon: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: colors.violet, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { color: colors.textPrimary, fontSize: 22, marginTop: 16 },
+  empty: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginTop: 10, paddingHorizontal: 30 },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: colors.violet, marginTop: 20 },
+  ctaText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  card: { marginHorizontal: 20, marginTop: 16, padding: 18, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  heading: { color: colors.textPrimary, fontSize: 20 },
+  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '800', marginTop: 14, marginBottom: 6 },
+  input: { backgroundColor: colors.bg, borderRadius: 14, borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14 },
+  wallet: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 10, padding: 14, borderRadius: 20, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  walletIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(139,92,246,0.14)', alignItems: 'center', justifyContent: 'center' },
+  walletName: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, borderWidth: 1, borderColor: colors.border },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, marginBottom: 6 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
+  remove: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, borderWidth: 1, borderColor: DOWN, marginTop: 22 },
+  removeText: { color: DOWN, fontSize: 15, fontWeight: '800' },
+});

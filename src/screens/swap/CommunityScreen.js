@@ -9,6 +9,7 @@ import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import Verified, { Avatar } from '../../components/dex/Verified';
 import { Coin, INK, GOLD, serif, UP, DOWN, pct } from '../../components/dex/kit';
+import { followMember, trackerError } from '../../services/trackerService';
 import { getCommunity, joinCommunity, leaveCommunity, saveCommunity, getCommunityMembers, ago, errorText } from '../../services/communityService';
 
 const PERIODS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All time']];
@@ -28,6 +29,7 @@ export default function CommunityScreen({ navigation, route }) {
   const [scrub, setScrub] = useState(null);
   const [edit, setEdit] = useState(false);
   const [members, setMembers] = useState(null);
+  const [note, setNote] = useState('');
 
   const load = useCallback(() => {
     setError('');
@@ -40,6 +42,11 @@ export default function CommunityScreen({ navigation, route }) {
     try { await (data.joined ? leaveCommunity(handle) : joinCommunity(handle)); await load(); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
+  };
+  const track = async (ref, reload) => {
+    setError('');
+    try { await followMember(handle, ref); await load(); if (reload) reload(); setNote('Tracking started. Alerts appear in the wallet tracker.'); }
+    catch (e) { setError(trackerError(e)); }
   };
   const showMembers = () => {
     setMembers([]);
@@ -97,7 +104,20 @@ export default function CommunityScreen({ navigation, route }) {
               <Text style={[styles.joinText, joined && { color: GOLD }]}>{busy ? 'Wait' : joined ? 'Joined. Tap to leave' : 'Join community'}</Text>
             </Pressable>
           ) : null}
+          {!owner && leader.trackable ? (
+            <Pressable onPress={() => (leader.tracked ? navigation.navigate('Tracker') : track(leader.ref))} style={styles.trackBtn}>
+              <Feather name="eye" size={15} color={GOLD} />
+              <Text style={styles.trackText}>{leader.tracked ? 'Tracking this wallet' : 'Track leader wallet'}</Text>
+            </Pressable>
+          ) : null}
+          {owner && !leader.sharing ? (
+            <Pressable onPress={() => navigation.navigate('Tracker')} style={styles.trackBtn}>
+              <Feather name="eye" size={15} color={GOLD} />
+              <Text style={styles.trackText}>Let followers track your wallet</Text>
+            </Pressable>
+          ) : null}
         </LinearGradient>
+        {note ? <Text style={[styles.empty, { marginTop: 14, color: '#34D399' }]}>{note}</Text> : null}
 
         {error ? <Text style={[styles.empty, { marginTop: 14 }]}>{error}</Text> : null}
 
@@ -167,6 +187,9 @@ export default function CommunityScreen({ navigation, route }) {
                 <Avatar name={m.name} photoUrl={m.photoUrl} size={38} />
                 <Text style={[styles.tradeName, { flex: 1, marginLeft: 12 }]} numberOfLines={1}>{m.name}{m.leader ? '  (leader)' : ''}</Text>
                 <Verified verified={m.verified} small />
+                {m.trackable && !m.tracked ? (
+                  <Pressable onPress={() => track(m.ref, showMembers)} hitSlop={8} style={styles.trackSmall}><Feather name="eye" size={13} color={colors.violet} /><Text style={styles.trackSmallText}>Track</Text></Pressable>
+                ) : m.tracked ? <Feather name="check" size={16} color="#34D399" style={{ marginLeft: 10 }} /> : null}
               </View>
             ))}
             {members && !members.length ? <ActivityIndicator color={colors.violet} /> : null}
@@ -238,6 +261,10 @@ const getStyles = (colors) => StyleSheet.create({
   bio: { color: 'rgba(255,255,255,0.85)', fontSize: 14, lineHeight: 20, marginTop: 14 },
   joinBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, backgroundColor: colors.violet, marginTop: 18 },
   joinedBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)' },
+  trackBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)', marginTop: 10 },
+  trackText: { color: GOLD, fontSize: 14, fontWeight: '800' },
+  trackSmall: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.violet },
+  trackSmallText: { color: colors.violet, fontSize: 12, fontWeight: '800' },
   joinText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   seg: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, backgroundColor: colors.bgCard, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.border },
   segItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 40, borderRadius: 18 },

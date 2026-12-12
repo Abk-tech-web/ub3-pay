@@ -7,6 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import ChainIcon from '../../components/dex/ChainIcon';
+import { getAlerts } from '../../services/trackerService';
 import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
@@ -31,9 +32,16 @@ export default function DexScreen({ navigation }) {
   const [reload, setReload] = useState(0);
   const [total, setTotal] = useState(null);
   const [address, setAddress] = useState('');
+  const [unread, setUnread] = useState(0);
   const q = query.trim();
   const mineMode = mode === 'mine';
   const commMode = mode === 'community';
+  useEffect(() => {
+    const load = () => getAlerts().then((r) => setUnread(r.unread || 0)).catch(() => {});
+    load();
+    const off = navigation.addListener('focus', load);
+    return off;
+  }, [navigation]);
   const remote = !!q && chain === 'solana' && !mineMode;
 
   useEffect(() => {
@@ -104,6 +112,11 @@ export default function DexScreen({ navigation }) {
             <Text style={[styles.title, serif]}>UB3 Exchange</Text>
             <Text style={styles.subtitle}>Trade Solana tokens from your wallet</Text>
           </View>
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={() => navigation.navigate('Tracker')} hitSlop={10} style={styles.bell}>
+            <Feather name="eye" size={19} color="#fff" />
+            {unread ? <View style={styles.badge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
+          </Pressable>
         </View>
         <View style={styles.search}>
           <Feather name="search" size={18} color={GOLD} />
@@ -201,6 +214,9 @@ export default function DexScreen({ navigation }) {
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: 20, paddingBottom: 18, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  bell: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 27 },
