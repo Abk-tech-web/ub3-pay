@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking } from 'react-native';
+import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking, Animated, Easing } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { usePalette } from '../PinParts';
 import ActivityIndicator from '../UB3Loader';
+import TokenIcon from '../TokenIcon';
 import PinGate from '../PinGate';
 import ProcessingOverlay from '../ProcessingOverlay';
 import { quoteDex, executeDex } from '../../services/dexService';
@@ -28,6 +29,23 @@ const MESSAGES = {
   swap_pending_support: 'Your trade is being checked. Look at your balance before trying again.',
 };
 const message = (c) => MESSAGES[c] || 'The trade did not go through. Please try again.';
+
+// Thin bar that drains while the quote is valid.
+function QuoteTimer({ expiresAt, color, track }) {
+  const w = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const left = Math.max(0, expiresAt - Date.now());
+    w.setValue(Math.min(1, left / 30000));
+    const a = Animated.timing(w, { toValue: 0, duration: left, easing: Easing.linear, useNativeDriver: false });
+    a.start();
+    return () => a.stop();
+  }, [expiresAt]);
+  return (
+    <View style={{ height: 3, borderRadius: 2, backgroundColor: track, overflow: 'hidden', marginTop: 12 }}>
+      <Animated.View style={{ height: 3, backgroundColor: color, width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+    </View>
+  );
+}
 
 export default function TradeSheet({ visible, side, token, holding, pay, onClose, onDone }) {
   const p = usePalette();
@@ -161,7 +179,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
         <View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View>
         <Text style={styles.dim}>You received</Text>
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
-        <View style={[styles.slip, { alignSelf: 'stretch' }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
+        <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
         {receipt.txHash ? (
           <Pressable onPress={() => Linking.openURL('https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>
             <Text style={styles.link}>View on Solscan</Text>
@@ -189,29 +207,22 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
       </View>
     );
   } else {
+    const payCoin = <TokenIcon symbol={paySym} size={30} />;
+    const tokenCoin = <Coin token={token} size={30} />;
+    const youPay = buying ? payCoin : tokenCoin;
+    const youGet = buying ? tokenCoin : payCoin;
+    const getSym = buying ? token.symbol : paySym;
+    const usdIn = quote ? '\u2248 $' + quote.usdValue.toFixed(2) : '';
+    const usdOut = quote ? '\u2248 $' + (quote.usdValue * (1 - quote.impactPct / 100)).toFixed(2) : '';
     body = (
       <View>
         <View style={styles.titleRow}>
-          <Coin token={token} size={30} />
           <Text style={[styles.title, serif]} numberOfLines={1}>{heading}</Text>
           <Pressable onPress={onClose} hitSlop={12}><Feather name="x" size={22} color={p.sub} /></Pressable>
         </View>
 
-        <Pressable onPress={() => { clear(); setRound((r) => r + 1); }} style={styles.amountBox}>
-          <Text style={[styles.amount, serif, over && { color: DOWN }, !amount && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>
-            {(amount || '0') + ' ' + unit}
-          </Text>
-          <Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text>
-        </Pressable>
-
-        <View style={styles.row}>
-          {[['25%', 0.25], ['50%', 0.5], ['Max', 1]].map(([l, f]) => (
-            <Pressable key={l} onPress={() => part(f)} hitSlop={6} style={({ pressed }) => [styles.chip, pressed && { backgroundColor: p.keyEdge }]}><Text style={styles.chipText}>{l}</Text></Pressable>
-          ))}
-        </View>
-
         <View style={styles.payRow}>
-          <Text style={styles.dim}>{buying ? 'Pay with' : 'Receive'}</Text>
+          <Text style={styles.dim}>{buying ? 'Pay with' : 'Receive in'}</Text>
           <View style={styles.segment}>
             {PAY.map((s) => (
               <Pressable key={s} onPress={() => { clear(); setPaySym(s); if (buying) { setAmount(''); setSellAll(false); } }} style={[styles.segItem, paySym === s && { backgroundColor: c.violet }]}>
@@ -221,15 +232,62 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
           </View>
         </View>
 
-        <View style={[styles.slip, { minHeight: 106 }]}>
+        <View style={styles.card}>
+          <View style={styles.cardTop}>
+            <Text style={styles.dim}>You pay</Text>
+            <Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text>
+          </View>
+          <View style={styles.cardMain}>
+            <View style={styles.coinChip}>{youPay}<Text style={styles.coinText}>{unit}</Text></View>
+            <Pressable onPress={() => { clear(); setRound((r) => r + 1); }} style={{ flex: 1 }}>
+              <Text style={[styles.amount, serif, over && { color: DOWN }, !amount && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{amount || '0'}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.cardBottom}>
+            <View style={styles.row}>
+              {[['25%', 0.25], ['50%', 0.5], ['Max', 1]].map(([l, f]) => (
+                <Pressable key={l} onPress={() => part(f)} hitSlop={6} style={({ pressed }) => [styles.chip, pressed && { backgroundColor: p.keyEdge }]}>
+                  <Text style={styles.chipText}>{l}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.dim}>{usdIn}</Text>
+          </View>
+        </View>
+
+        <View style={styles.arrowWrap}>
+          <LinearGradient colors={['#9B6CF7', c.violet, c.violetDeep]} style={[styles.arrow, { borderColor: p.sheetBottom }]}>
+            <Feather name="arrow-down" size={18} color="#fff" />
+          </LinearGradient>
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.cardTop}>
+            <Text style={styles.dim}>You get, about</Text>
+            <Text style={styles.dim}>{usdOut}</Text>
+          </View>
+          <View style={styles.cardMain}>
+            <View style={styles.coinChip}>{youGet}<Text style={styles.coinText}>{getSym}</Text></View>
+            <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+              {loading ? <View style={{ alignItems: 'flex-end' }}><ActivityIndicator color={c.violet} /></View>
+                : <Text style={[styles.amount, serif, { color: quote ? p.accent : p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{quote ? num(quote.toAmount) : '0'}</Text>}
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.slip}>
           {quote ? (
             <>
-              {line('You get about', num(quote.toAmount) + ' ' + quote.toSymbol, p.accent)}
+              {line('Rate', '1 ' + quote.fromSymbol + ' \u2248 ' + num(quote.toAmount / quote.fromAmount, 8) + ' ' + quote.toSymbol)}
               {line('Fee, already included', quote.feeLabel)}
               {line('Lost to price and fees', quote.impactPct + '%', quote.impactPct > 3 ? DOWN : null)}
+              <QuoteTimer expiresAt={quote.expiresAt} color={c.violet} track={p.keyEdge} />
             </>
-          ) : loading ? <View style={styles.centre}><ActivityIndicator color={c.violet} /></View>
-            : <View style={styles.centre}><Text style={[styles.dim, { textAlign: 'center' }, error && { color: DOWN }]}>{error || 'Your quote appears here.'}</Text></View>}
+          ) : (
+            <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 10 }, error && { color: DOWN }]}>
+              {error || (loading ? 'Getting the best price' : 'Enter an amount to see your price.')}
+            </Text>
+          )}
         </View>
 
         {KEYS.map((r) => (
@@ -274,19 +332,27 @@ const getStyles = (p) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.65)', justifyContent: 'flex-end' },
   sheet: { maxHeight: '94%', backgroundColor: p.sheetBottom, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderColor: p.sheetEdge },
   grabber: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: p.keyEdge, marginTop: 10, marginBottom: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
   title: { flex: 1, color: p.text, fontSize: 20 },
   amountBox: { alignItems: 'center', paddingVertical: 14 },
-  amount: { color: p.text, fontSize: 40 },
+  amount: { color: p.text, fontSize: 34, textAlign: 'right' },
   dim: { color: p.sub, fontSize: 12 },
-  row: { flexDirection: 'row', gap: 8 },
-  chip: { flex: 1, height: 34, borderRadius: 17, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', gap: 8, flex: 1 },
+  chip: { paddingHorizontal: 14, height: 32, borderRadius: 17, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
   chipText: { color: p.text, fontSize: 13, fontWeight: '700' },
-  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
   segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 18, padding: 3 },
   segItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 15 },
   segText: { color: p.sub, fontSize: 12, fontWeight: '800' },
-  slip: { marginTop: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: p.keyEdge, paddingVertical: 8 },
+  slip: { marginTop: 12, borderTopWidth: 1, borderBottomWidth: 1, borderColor: p.keyEdge, paddingVertical: 8, minHeight: 96, justifyContent: 'center' },
+  card: { backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 22, padding: 14, marginTop: 10 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, gap: 10 },
+  coinChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 6, paddingRight: 12, borderRadius: 26, borderWidth: 1, borderColor: p.keyEdge },
+  coinText: { color: p.text, fontSize: 15, fontWeight: '800' },
+  arrowWrap: { alignItems: 'center', height: 0, zIndex: 2, marginTop: 4 },
+  arrow: { width: 38, height: 38, borderRadius: 19, borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginTop: -6 },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, gap: 10 },
   lineValue: { color: p.text, fontSize: 14, fontWeight: '800', flexShrink: 1, textAlign: 'right' },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 88 },
