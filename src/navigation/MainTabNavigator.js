@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { getDexStatus } from '../services/dexService';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Feather } from '@expo/vector-icons';
@@ -57,6 +58,7 @@ const Tab = createBottomTabNavigator();
 const ActivityStack = createNativeStackNavigator();
 const HomeStack = createNativeStackNavigator();
 const SwapStack = createNativeStackNavigator();
+const DexStack = createNativeStackNavigator();
 const NairaStack = createNativeStackNavigator();
 const ProfileStack = createNativeStackNavigator();
 
@@ -104,10 +106,17 @@ function SwapStackScreen() {
       <SwapStack.Screen name="SwapCryptoToNaira" component={SwapCryptoToNairaScreen} />
       <SwapStack.Screen name="SwapNairaToCrypto" component={SwapNairaToCryptoScreen} />
       <SwapStack.Screen name="SwapConfirmation" component={SwapConfirmationScreen} />
-      <SwapStack.Screen name="Dex" component={DexScreen} />
-      <SwapStack.Screen name="DexToken" component={DexTokenScreen} />
       <SwapStack.Screen name="TransactionReceipt" component={TransactionReceiptScreen} />
     </SwapStack.Navigator>
+  );
+}
+
+function DexStackScreen() {
+  return (
+    <DexStack.Navigator screenOptions={{ headerShown: false }}>
+      <DexStack.Screen name="Dex" component={DexScreen} />
+      <DexStack.Screen name="DexToken" component={DexTokenScreen} />
+    </DexStack.Navigator>
   );
 }
 
@@ -150,6 +159,12 @@ function ProfileStackScreen() {
 
 export default function MainTabNavigator() {
   const { colors } = useTheme();
+  const [dexOn, setDexOn] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getDexStatus().then((s) => { if (alive) setDexOn(!!(s && s.enabled)); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   return (
     <Tab.Navigator
         tabBar={(props) => <CustomTabBar {...props} />}
@@ -169,6 +184,12 @@ export default function MainTabNavigator() {
         name="SwapTab" component={SwapStackScreen} options={{ title: 'Swap',
         tabBarIcon: ({ color, size }) => <Feather name="repeat" size={size} color={color} /> }}
       />
+      {dexOn ? (
+        <Tab.Screen
+          name="DexTab" component={DexStackScreen} options={{ title: 'Dex',
+          tabBarIcon: ({ color, size }) => <Feather name="bar-chart-2" size={size} color={color} /> }}
+        />
+      ) : null}
       <Tab.Screen
         name="NairaTab" component={NairaStackScreen} options={{ title: 'Naira',
         tabBarIcon: ({ color, size }) => <Feather name="dollar-sign" size={size} color={color} /> }}

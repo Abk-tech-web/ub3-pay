@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 const META = {
   HomeTab: { icon: 'wallet-outline', lib: 'ionicons' },
   SwapTab: { icon: 'repeat' },
+  DexTab: { icon: 'bar-chart-2' },
   NairaTab: { symbol: '\u20a6' },
   ActivityTab: { icon: 'clock' },
   ProfileTab: { icon: 'user' },

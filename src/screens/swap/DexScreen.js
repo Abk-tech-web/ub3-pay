@@ -92,7 +92,9 @@ export default function DexScreen({ navigation }) {
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
         <View style={styles.heroTop}>
-          <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          {navigation.getState && navigation.getState().index > 0 ? (
+            <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          ) : null}
           <View>
             <Text style={[styles.title, serif]}>UB3 Exchange</Text>
             <Text style={styles.subtitle}>Trade Solana tokens from your wallet</Text>

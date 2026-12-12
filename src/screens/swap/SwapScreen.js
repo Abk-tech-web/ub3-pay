@@ -13,7 +13,6 @@ import { formatNgn, formatCrypto } from '../../utils/formatters';
 import { isPositiveAmount } from '../../utils/validators';
 import TokenIcon from '../../components/TokenIcon';
 import AssetPickerModal from '../../components/AssetPickerModal';
-import DexButton from '../../components/DexButton';
 
 const SHADOW = '#2a1260';
 
@@ -181,7 +180,6 @@ export default function SwapScreen({ navigation, route }) {
               <Text style={styles.title}>Swap</Text>
               <Text style={styles.subtitle}>Convert your crypto to Naira instantly</Text>
             </View>
-            <DexButton />
           </View>
           <View style={styles.ratePill}>
             <Feather name="zap" size={12} color="#fff" />
