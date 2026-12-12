@@ -6,6 +6,7 @@ export const searchTokens = (q) => apiGet('/dex/search?q=' + encodeURIComponent(
 export const getToken = (mint) => apiGet('/dex/token/' + mint);
 export const getTokenChart = (mint, tf, chain = 'solana') => apiGet('/dex/chart/' + mint + '?tf=' + tf + '&chain=' + chain);
 export const getHolders = (mint) => apiGet('/dex/holders/' + mint);
+export const getPnl = (mint) => apiGet('/dex/pnl/' + mint);
 export const getPortfolio = () => apiGet('/dex/portfolio');
 export const getMarket = (chain, tab) => apiGet('/dex/market?chain=' + chain + '&tab=' + tab);
 export const quoteDex = (body) => apiPost('/dex/quote', body);

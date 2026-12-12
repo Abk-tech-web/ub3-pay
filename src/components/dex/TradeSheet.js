@@ -10,6 +10,7 @@ import PinGate from '../PinGate';
 import ProcessingOverlay from '../ProcessingOverlay';
 import { quoteDex, executeDex } from '../../services/dexService';
 import { Coin, serif, num, UP, DOWN } from './kit';
+import PnlShare from './PnlCard';
 
 const PAY = ['SOL', 'USDC', 'USDT'];
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']];
@@ -173,7 +174,17 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
   );
 
   let body;
-  if (receipt) {
+  if (receipt && receipt.pnl) {
+    body = (
+      <View style={{ paddingTop: 4 }}>
+        <Text style={[styles.warnTitle, serif, { textAlign: 'center' }]}>{'Sold ' + num(receipt.fromAmount) + ' ' + receipt.fromSymbol.replace('*', '')}</Text>
+        <PnlShare card={receipt.pnl} />
+        <Pressable onPress={onClose} style={[styles.button, { backgroundColor: c.violet, marginTop: 14 }]}>
+          <Text style={styles.buttonText}>Done</Text>
+        </Pressable>
+      </View>
+    );
+  } else if (receipt) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
         <View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Pressable, Modal, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
@@ -10,10 +10,11 @@ import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import TradeSheet from '../../components/dex/TradeSheet';
 import Holders from '../../components/dex/Holders';
+import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
-import { getToken, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
+import { getToken, getPnl, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
 
 const FRAMES = [['1H', 'past hour'], ['1D', 'past day'], ['1W', 'past week'], ['1M', 'past month']];
 
@@ -39,6 +40,8 @@ export default function DexTokenScreen({ route, navigation }) {
   const [side, setSide] = useState('buy');
   const [sheet, setSheet] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [pnl, setPnl] = useState(null);
+  const [pnlOpen, setPnlOpen] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -48,6 +51,11 @@ export default function DexTokenScreen({ route, navigation }) {
   }, [mint]);
 
   useEffect(() => { if (!evm) load(); }, [load]);
+
+  useEffect(() => {
+    if (evm || !loaded) return;
+    getPnl(mint).then(setPnl).catch(() => setPnl(null));
+  }, [mint, loaded, holding]);
 
   useEffect(() => {
     let alive = true;
@@ -136,11 +144,24 @@ export default function DexTokenScreen({ route, navigation }) {
 
         {token && holding > 0 ? (
           <View style={styles.holding}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dim}>You hold</Text>
-              <Text style={[styles.holdingAmount, serif]} numberOfLines={1}>{num(holding) + ' ' + token.symbol}</Text>
+            <View style={styles.holdingTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.dim}>You hold</Text>
+                <Text style={[styles.holdingAmount, serif]} numberOfLines={1}>{num(holding) + ' ' + token.symbol}</Text>
+              </View>
+              <Text style={[styles.holdingValue, serif]}>{formatPrice(holding * (token.usdPrice || 0))}</Text>
             </View>
-            <Text style={[styles.holdingValue, serif]}>{formatPrice(holding * (token.usdPrice || 0))}</Text>
+            {pnl && pnl.hasTrades ? (
+              <Pressable onPress={() => setPnlOpen(true)} style={styles.pnlRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.dim}>Total profit and loss</Text>
+                  <Text style={[styles.pnlValue, { color: pnl.totalPnlUsd >= 0 ? UP : DOWN }]}>
+                    {(pnl.totalPnlUsd >= 0 ? '+$' : '-$') + Math.abs(pnl.totalPnlUsd).toFixed(Math.abs(pnl.totalPnlUsd) < 0.01 ? 4 : 2) + (pnl.holding.pnlPct != null ? '  (' + (pnl.holding.pnlPct >= 0 ? '+' : '') + pnl.holding.pnlPct.toFixed(2) + '%)' : '')}
+                  </Text>
+                </View>
+                <View style={styles.pnlButton}><Feather name="share-2" size={14} color="#fff" /><Text style={styles.pnlButtonText}>PnL card</Text></View>
+              </Pressable>
+            ) : pnl && !pnl.hasTrades ? <Text style={[styles.dim, { marginTop: 10 }]}>Profit and loss shows for tokens you buy here.</Text> : null}
           </View>
         ) : null}
 
@@ -203,6 +224,16 @@ export default function DexTokenScreen({ route, navigation }) {
       </View>
       )}
 
+      <Modal visible={pnlOpen} transparent animationType="slide" onRequestClose={() => setPnlOpen(false)}>
+        <View style={styles.pnlOverlay}>
+          <Pressable style={{ flex: 1 }} onPress={() => setPnlOpen(false)} />
+          <View style={styles.pnlSheet}>
+            {pnl && pnl.holding ? <PnlShare card={pnl.holding} /> : null}
+            <Pressable onPress={() => setPnlOpen(false)} style={{ padding: 16, alignItems: 'center' }}><Text style={{ color: colors.violetSoft, fontWeight: '800' }}>Close</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {token && loaded && !evm ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
@@ -228,7 +259,14 @@ const getStyles = (colors) => StyleSheet.create({
   frameText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   credit: { color: colors.textSecondary, fontSize: 10, textAlign: 'right', marginTop: 6 },
   dim: { color: colors.textSecondary, fontSize: 12 },
-  holding: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
+  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
+  holdingTop: { flexDirection: 'row', alignItems: 'center' },
+  pnlRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  pnlValue: { fontSize: 16, fontWeight: '900', marginTop: 3 },
+  pnlButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.violet, paddingHorizontal: 14, height: 36, borderRadius: 18 },
+  pnlButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  pnlOverlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.7)', justifyContent: 'flex-end' },
+  pnlSheet: { backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 20, paddingBottom: 30 },
   holdingAmount: { color: colors.textPrimary, fontSize: 19, marginTop: 4 },
   holdingValue: { color: colors.textPrimary, fontSize: 17 },
   section: { paddingHorizontal: 20, marginTop: 24 },
