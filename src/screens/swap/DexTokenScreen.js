@@ -21,6 +21,9 @@ export default function DexTokenScreen({ route, navigation }) {
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
   const { mint } = route.params;
+  const chain = route.params.chain || 'solana';
+  const evm = chain !== 'solana';
+  const chainName = chain === 'base' ? 'Base' : 'BNB Chain';
   const { user } = useAuth();
   const { refreshPortfolio } = useWallet();
   const [token, setToken] = useState(route.params.token || null);
@@ -43,13 +46,13 @@ export default function DexTokenScreen({ route, navigation }) {
       .catch(() => setFailed(true));
   }, [mint]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!evm) load(); }, [load]);
 
   useEffect(() => {
     let alive = true;
     setPoints(null);
     setScrub(null);
-    getTokenChart(mint, tf)
+    getTokenChart(mint, tf, chain)
       .then((r) => { if (alive) setPoints(r.points || []); })
       .catch(() => { if (alive) setPoints([]); });
     return () => { alive = false; };
@@ -152,7 +155,17 @@ export default function DexTokenScreen({ route, navigation }) {
           </View>
         ) : null}
 
-        {token && token.warnings ? (
+        {evm ? (
+          <View style={styles.section}>
+            <Text style={[styles.heading, serif]}>Safety check</Text>
+            <View style={styles.check}>
+              <Feather name="info" size={16} color={colors.textSecondary} />
+              <Text style={styles.checkText}>Safety checks are not ready for tokens on {chainName} yet. Treat every token here as risky.</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {token && token.warnings && !evm ? (
           <View style={styles.section}>
             <Text style={[styles.heading, serif]}>Safety check</Text>
             {token.warnings.length ? token.warnings.map((w) => (
@@ -170,6 +183,13 @@ export default function DexTokenScreen({ route, navigation }) {
         ) : null}
       </ScrollView>
 
+      {evm ? (
+        <View style={styles.bar}>
+          <View style={[styles.action, { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border }]}>
+            <Text style={[styles.actionText, { color: colors.textSecondary }]}>{'Trading on ' + chainName + ' is coming soon'}</Text>
+          </View>
+        </View>
+      ) : (
       <View style={styles.bar}>
         <Pressable disabled={!loaded} onPress={() => trade('buy')} style={[styles.action, { backgroundColor: UP }, !loaded && { opacity: 0.45 }]}>
           <Text style={styles.actionText}>Buy</Text>
@@ -178,8 +198,9 @@ export default function DexTokenScreen({ route, navigation }) {
           <Text style={styles.actionText}>Sell</Text>
         </Pressable>
       </View>
+      )}
 
-      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} onClose={() => setSheet(false)} onDone={done} /> : null}
+      {token && loaded && !evm ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
 }

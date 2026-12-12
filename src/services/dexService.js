@@ -4,7 +4,8 @@ export const getDexStatus = () => apiGet('/dex/status');
 export const getTrending = () => apiGet('/dex/trending');
 export const searchTokens = (q) => apiGet('/dex/search?q=' + encodeURIComponent(q));
 export const getToken = (mint) => apiGet('/dex/token/' + mint);
-export const getTokenChart = (mint, tf) => apiGet('/dex/chart/' + mint + '?tf=' + tf);
+export const getTokenChart = (mint, tf, chain = 'solana') => apiGet('/dex/chart/' + mint + '?tf=' + tf + '&chain=' + chain);
+export const getMarket = (chain, tab) => apiGet('/dex/market?chain=' + chain + '&tab=' + tab);
 export const quoteDex = (body) => apiPost('/dex/quote', body);
 export const executeDex = (quoteId, pin) => apiPost('/dex/execute', { quoteId, pin });
 
