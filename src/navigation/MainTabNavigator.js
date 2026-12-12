@@ -25,6 +25,8 @@ import SwapNairaToCryptoScreen from '../screens/swap/SwapNairaToCryptoScreen';
 import SwapConfirmationScreen from '../screens/swap/SwapConfirmationScreen';
 import DexScreen from '../screens/swap/DexScreen';
 import DexTokenScreen from '../screens/swap/DexTokenScreen';
+import CommunityScreen from '../screens/swap/CommunityScreen';
+import CommunityCreateScreen from '../screens/swap/CommunityCreateScreen';
 import NairaAccountScreen from '../screens/naira/NairaAccountScreen';
 import DepositHistoryScreen from '../screens/naira/DepositHistoryScreen';
 import ActivityScreen from '../screens/activity/ActivityScreen';
@@ -116,6 +118,8 @@ function DexStackScreen() {
     <DexStack.Navigator screenOptions={{ headerShown: false }}>
       <DexStack.Screen name="Dex" component={DexScreen} />
       <DexStack.Screen name="DexToken" component={DexTokenScreen} />
+      <DexStack.Screen name="Community" component={CommunityScreen} />
+      <DexStack.Screen name="CommunityCreate" component={CommunityCreateScreen} />
     </DexStack.Navigator>
   );
 }

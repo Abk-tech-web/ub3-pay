@@ -7,6 +7,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import ChainIcon from '../../components/dex/ChainIcon';
+import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
@@ -30,9 +31,11 @@ export default function DexScreen({ navigation }) {
   const [total, setTotal] = useState(null);
   const q = query.trim();
   const mineMode = mode === 'mine';
+  const commMode = mode === 'community';
   const remote = !!q && chain === 'solana' && !mineMode;
 
   useEffect(() => {
+    if (commMode) { setLoading(false); return undefined; }
     let alive = true;
     setError('');
     if (!refreshing) setLoading(true);
@@ -125,16 +128,16 @@ export default function DexScreen({ navigation }) {
 
       <View style={styles.modeWrap}>
         <View style={styles.mode}>
-          {[['market', 'Market', 'bar-chart-2'], ['mine', 'My tokens', 'briefcase']].map(([k, label, icon]) => (
+          {[['market', 'Market', 'bar-chart-2'], ['mine', 'My tokens', 'briefcase'], ['community', 'Communities', 'users']].map(([k, label, icon]) => (
             <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={[styles.modeItem, mode === k && styles.modeOn]}>
-              <Feather name={icon} size={16} color={mode === k ? '#fff' : colors.textSecondary} />
+              <Feather name={icon} size={15} color={mode === k ? '#fff' : colors.textSecondary} />
               <Text style={[styles.modeText, mode === k && { color: '#fff' }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
       </View>
 
-      {q || mineMode ? null : (
+      {q || mineMode || commMode ? null : (
         <View style={styles.tabs}>
           {TABS.map(([k, label]) => (
             <Pressable key={k} onPress={() => setTab(k)} style={[styles.tab, tab === k && styles.tabOn]}>
@@ -144,7 +147,9 @@ export default function DexScreen({ navigation }) {
           ))}
         </View>
       )}
-      {mineMode && !q ? (
+      {commMode ? (
+        <CommunitiesHome navigation={navigation} />
+      ) : mineMode && !q ? (
         loading ? <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : (
           <MyTokens
             tokens={tokens}
@@ -197,9 +202,9 @@ const getStyles = (colors) => StyleSheet.create({
   chainText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800' },
   modeWrap: { paddingHorizontal: 20, marginTop: 18 },
   mode: { flexDirection: 'row', backgroundColor: colors.bgCard, borderRadius: 26, padding: 4, borderWidth: 1, borderColor: colors.border },
-  modeItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: 22 },
+  modeItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 46, borderRadius: 22 },
   modeOn: { backgroundColor: colors.violet, shadowColor: colors.violet, shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 7 },
-  modeText: { color: colors.textSecondary, fontSize: 15, fontWeight: '900' },
+  modeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '900' },
   tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 8 },
   tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.border },
   tabOn: { borderColor: colors.violet, backgroundColor: colors.bgCard },
