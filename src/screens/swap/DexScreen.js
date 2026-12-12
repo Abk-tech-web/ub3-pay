@@ -35,7 +35,7 @@ export default function DexScreen({ navigation }) {
     const t = setTimeout(() => {
       (remote ? searchTokens(q) : tab === 'mine' ? getPortfolio() : getMarket(chain, tab))
         .then((r) => { if (alive) { setTokens(r.tokens || []); setTotal(r.totalUsd == null ? null : r.totalUsd); } })
-        .catch(() => { if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.'); } })
+        .catch((e) => { if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
     return () => { alive = false; clearTimeout(t); };
@@ -165,11 +165,11 @@ const getStyles = (colors) => StyleSheet.create({
   chain: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
   chainOn: { backgroundColor: GOLD, borderColor: GOLD },
   chainText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800' },
-  tabsScroll: { flexGrow: 0, marginTop: 14 },
+  tabsScroll: { flexGrow: 0, flexShrink: 0, marginTop: 14, minHeight: 40 },
   tabs: { paddingHorizontal: 20, gap: 22 },
   total: { marginHorizontal: 20, marginTop: 14, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
   totalValue: { color: colors.textPrimary, fontSize: 30, marginTop: 4 },
-  tab: { paddingTop: 6 },
+  tab: { paddingTop: 6, flexShrink: 0 },
   tabText: { color: colors.textSecondary, fontSize: 14, fontWeight: '800', paddingBottom: 7 },
   underline: { height: 3, borderRadius: 2, backgroundColor: 'transparent' },
   listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
