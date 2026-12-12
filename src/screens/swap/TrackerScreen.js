@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Switch, Modal, RefreshControl, StyleSheet } from 'react-native';
+import { Linking, View, Text, Pressable, ScrollView, TextInput, Switch, Modal, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -26,6 +26,8 @@ export default function TrackerScreen({ navigation }) {
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('alerts');
+  const [detail, setDetail] = useState(null);
+  const iconOf = (a) => a.icon || (a.symbol === 'SOL' ? 'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/solana/info/logo.png' : null);
   const [alerts, setAlerts] = useState(null);
   const [follows, setFollows] = useState(null);
   const [limit, setLimit] = useState(10);
@@ -130,9 +132,11 @@ export default function TrackerScreen({ navigation }) {
           ) : alerts.map((a, i) => {
             const k = KIND[a.type] || KIND.swap;
             return (
-              <Pressable key={a.sig + i} onPress={() => a.mint && a.type !== 'send' && a.type !== 'receive' ? navigation.navigate('DexToken', { mint: a.mint, token: { mint: a.mint, symbol: a.symbol, icon: a.icon, chain: 'solana' }, chain: 'solana' }) : null} style={styles.alert}>
+              <Pressable key={a.sig + i} onPress={() => setDetail(a)} style={styles.alert}>
                 <View style={{ width: 46 }}>
-                  <Coin token={{ symbol: a.symbol, icon: a.icon }} size={44} />
+                  {iconOf(a) ? <Coin token={{ symbol: a.symbol, icon: iconOf(a) }} size={44} /> : (
+                    <View style={[styles.glyph, { backgroundColor: k.color + '26' }]}><Feather name={k.icon} size={20} color={k.color} /></View>
+                  )}
                   <View style={[styles.kind, { backgroundColor: k.color }]}><Feather name={k.icon} size={11} color="#fff" /></View>
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
@@ -140,6 +144,7 @@ export default function TrackerScreen({ navigation }) {
                   <Text style={styles.sub}>{k.label} · {ago(a.at)}</Text>
                 </View>
                 {!a.read ? <View style={styles.dot} /> : null}
+                <Feather name="chevron-right" size={18} color={colors.textSecondary} style={{ marginLeft: 6 }} />
               </Pressable>
             );
           })
@@ -198,6 +203,46 @@ export default function TrackerScreen({ navigation }) {
         ) : null}
       </ScrollView>
 
+      <Modal visible={!!detail} transparent animationType="slide" onRequestClose={() => setDetail(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setDetail(null)} />
+        {detail ? (() => {
+          const d = detail; const k = KIND[d.type] || KIND.swap;
+          const row = (label, value, link) => value ? (
+            <View style={styles.dRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sub}>{label}</Text>
+                <Text style={styles.dValue} numberOfLines={1} ellipsizeMode="middle">{value}</Text>
+              </View>
+              <Pressable onPress={() => Clipboard.setStringAsync(value)} hitSlop={8} style={styles.dBtn}><Feather name="copy" size={16} color={colors.violet} /></Pressable>
+              {link ? <Pressable onPress={() => Linking.openURL(link)} hitSlop={8} style={styles.dBtn}><Feather name="external-link" size={16} color={colors.violet} /></Pressable> : null}
+            </View>
+          ) : null;
+          return (
+            <View style={[styles.sheet, { paddingBottom: insets.bottom + 20 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {iconOf(d) ? <Coin token={{ symbol: d.symbol, icon: iconOf(d) }} size={44} /> : <View style={[styles.glyph, { backgroundColor: k.color + '26' }]}><Feather name={k.icon} size={20} color={k.color} /></View>}
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.alertText}>{d.text}</Text>
+                  <Text style={styles.sub}>{k.label} · {ago(d.at)}</Text>
+                </View>
+              </View>
+              {row('Tracked wallet' + (d.label ? ' (' + d.label + ')' : ''), d.address, 'https://solscan.io/account/' + d.address)}
+              {row(d.type === 'send' ? 'Sent to' : 'Received from', d.other, d.other ? 'https://solscan.io/account/' + d.other : null)}
+              {row('Transaction', d.sig, 'https://solscan.io/tx/' + d.sig)}
+              <Pressable onPress={() => Linking.openURL('https://solscan.io/tx/' + d.sig)} style={styles.cta}>
+                <Feather name="external-link" size={17} color="#fff" /><Text style={styles.ctaText}>View on Solscan</Text>
+              </Pressable>
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                <Pressable onPress={() => Linking.openURL('https://explorer.solana.com/tx/' + d.sig)} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Solana Explorer</Text></Pressable>
+                {d.mint && d.type !== 'send' && d.type !== 'receive' ? (
+                  <Pressable onPress={() => { setDetail(null); navigation.navigate('DexToken', { mint: d.mint, token: { mint: d.mint, symbol: d.symbol, icon: d.icon, chain: 'solana' }, chain: 'solana' }); }} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Open token</Text></Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })() : null}
+      </Modal>
+
       <Modal visible={!!edit} transparent animationType="slide" onRequestClose={() => setEdit(null)}>
         <Pressable style={styles.backdrop} onPress={() => setEdit(null)} />
         {edit ? (
@@ -241,6 +286,10 @@ const getStyles = (colors) => StyleSheet.create({
   kind: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bg },
   alertText: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', lineHeight: 19 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 3, lineHeight: 17 },
+  glyph: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  dRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  dValue: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', marginTop: 2 },
+  dBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginLeft: 4 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.violet, marginLeft: 8 },
   emptyWrap: { alignItems: 'center', paddingTop: 50, paddingHorizontal: 36 },
   emptyIcon: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: colors.violet, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' },
