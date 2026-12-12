@@ -1,0 +1,189 @@
+import React, { useState } from 'react';
+import { View, Text, Pressable, ScrollView, RefreshControl, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
+import { Feather } from '@expo/vector-icons';
+import { useTheme } from '../../context/ThemeContext';
+import { Glow } from '../PinParts';
+import { Coin, INK, GOLD, serif, num, UP, DOWN } from './kit';
+
+const SLICES = ['#A78BFA', '#E8D9B0', '#34D399', '#FB7185', '#60A5FA', '#94A3B8'];
+const SORTS = [['value', 'Value', 'layers'], ['profit', 'Best', 'trending-up'], ['loss', 'Worst', 'trending-down']];
+
+const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const signed = (n) => {
+  const v = Math.abs(n || 0);
+  return (n < 0 ? '-' : '+') + '$' + (v > 0 && v < 0.01 ? v.toFixed(4) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+};
+const pctText = (n) => (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%';
+
+export default function MyTokens({ tokens, total, error, refreshing, onRefresh, onOpen, onMarket }) {
+  const { colors } = useTheme();
+  const styles = getStyles(colors);
+  const [sort, setSort] = useState('value');
+
+  const sum = tokens.reduce((s, t) => s + (t.valueUsd || 0), 0) || 0;
+  const tracked = tokens.filter((t) => t.pnlUsd != null);
+  const pnlUsd = tracked.reduce((s, t) => s + t.pnlUsd, 0);
+  const bought = tracked.reduce((s, t) => s + (t.boughtUsd || 0), 0);
+  const pnlPct = bought > 0 ? (pnlUsd / bought) * 100 : null;
+  const win = pnlUsd >= 0;
+
+  const list = tokens.slice().sort((a, b) => {
+    if (sort === 'profit') return (b.pnlPct == null ? -1e9 : b.pnlPct) - (a.pnlPct == null ? -1e9 : a.pnlPct);
+    if (sort === 'loss') return (a.pnlPct == null ? 1e9 : a.pnlPct) - (b.pnlPct == null ? 1e9 : b.pnlPct);
+    return (b.valueUsd || 0) - (a.valueUsd || 0);
+  });
+  const byValue = tokens.slice().sort((a, b) => (b.valueUsd || 0) - (a.valueUsd || 0));
+  const slices = byValue.slice(0, 5).map((t, i) => ({ t, color: SLICES[i], share: sum > 0 ? (t.valueUsd / sum) * 100 : 0 }));
+  const rest = sum > 0 ? 100 - slices.reduce((s, x) => s + x.share, 0) : 0;
+  if (byValue.length > 5 && rest > 0.5) slices.push({ t: { symbol: 'Others' }, color: SLICES[5], share: rest });
+
+  const refresh = <RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={onRefresh} />;
+
+  if (error) {
+    return <ScrollView refreshControl={refresh} contentContainerStyle={{ padding: 20 }}><Text style={styles.empty}>{error}</Text></ScrollView>;
+  }
+  if (!tokens.length) {
+    return (
+      <ScrollView refreshControl={refresh} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
+        <View style={styles.emptyIcon}><Feather name="briefcase" size={34} color={colors.violet} /></View>
+        <Text style={[styles.emptyTitle, serif]}>No tokens yet</Text>
+        <Text style={styles.empty}>Tokens you buy here appear in this list, with your profit or loss on each one.</Text>
+        <Pressable onPress={onMarket} style={styles.cta}><Feather name="bar-chart-2" size={16} color="#fff" /><Text style={styles.ctaText}>Explore the market</Text></Pressable>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+      <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
+        <Svg width={260} height={260} style={styles.rings} pointerEvents="none">
+          {[50, 90, 130].map((r) => <Circle key={r} cx={260} cy={0} r={r} stroke={GOLD} strokeOpacity={0.16} strokeWidth={1} fill="none" />)}
+        </Svg>
+        <Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} style={{ position: 'absolute', top: -110, left: -90 }} />
+        <Text style={styles.heroLabel}>Portfolio value</Text>
+        <Text style={[styles.heroValue, serif]} numberOfLines={1} adjustsFontSizeToFit>{money(total != null ? total : sum)}</Text>
+        {tracked.length ? (
+          <View style={styles.pnlLine}>
+            <View style={[styles.pnlPill, { backgroundColor: win ? 'rgba(52,211,153,0.16)' : 'rgba(251,113,133,0.16)' }]}>
+              <Feather name={win ? 'trending-up' : 'trending-down'} size={14} color={win ? '#34D399' : '#FB7185'} />
+              <Text style={[styles.pnlText, { color: win ? '#34D399' : '#FB7185' }]}>{signed(pnlUsd)}{pnlPct != null ? '  (' + pctText(pnlPct) + ')' : ''}</Text>
+            </View>
+            <Text style={styles.heroNote}>your profit since you bought</Text>
+          </View>
+        ) : <Text style={styles.heroNote}>Buy a token here to see your profit and loss</Text>}
+
+        {sum > 0 ? (
+          <View style={{ marginTop: 20 }}>
+            <View style={styles.bar}>
+              {slices.map((x, i) => <View key={i} style={{ flex: Math.max(x.share, 1), backgroundColor: x.color, marginLeft: i ? 2 : 0 }} />)}
+            </View>
+            <View style={styles.legend}>
+              {slices.map((x, i) => (
+                <View key={i} style={styles.legendItem}>
+                  <View style={[styles.dot, { backgroundColor: x.color }]} />
+                  <Text style={styles.legendText} numberOfLines={1}>{x.t.symbol} {x.share.toFixed(x.share < 10 ? 1 : 0)}%</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+      </LinearGradient>
+
+      <View style={styles.head}>
+        <Text style={[styles.heading, serif]}>Your holdings</Text>
+        <Text style={styles.count}>{tokens.length} {tokens.length === 1 ? 'token' : 'tokens'}</Text>
+      </View>
+      {tokens.length > 1 ? (
+        <View style={styles.sorts}>
+          {SORTS.map(([k, label, icon]) => (
+            <Pressable key={k} onPress={() => setSort(k)} style={[styles.sort, sort === k && styles.sortOn]}>
+              <Feather name={icon} size={13} color={sort === k ? '#fff' : colors.textSecondary} />
+              <Text style={[styles.sortText, sort === k && { color: '#fff' }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {list.map((t) => {
+        const share = sum > 0 ? ((t.valueUsd || 0) / sum) * 100 : 0;
+        const has = t.pnlPct != null;
+        const up = (t.pnlPct || 0) >= 0;
+        const tone = up ? UP : DOWN;
+        return (
+          <Pressable key={t.mint} onPress={() => onOpen(t)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+            <View style={styles.cardTop}>
+              <Coin token={t} size={46} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={styles.symbolRow}>
+                  <Text style={styles.symbol} numberOfLines={1}>{t.symbol}</Text>
+                  {t.verified === true ? <Feather name="check-circle" size={13} color={colors.violet} /> : null}
+                  {t.verified === false ? <Feather name="alert-triangle" size={13} color={colors.warning} /> : null}
+                </View>
+                <Text style={styles.sub} numberOfLines={1}>{num(t.holding)} {t.symbol}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[styles.value, serif]}>{money(t.valueUsd)}</Text>
+                <Text style={styles.sub}>{share.toFixed(share < 10 ? 1 : 0)}% of portfolio</Text>
+              </View>
+            </View>
+            <View style={styles.track}><View style={[styles.fill, { width: Math.max(2, Math.min(100, share)) + '%' }]} /></View>
+            <View style={styles.cardBottom}>
+              {has ? (
+                <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
+                  <Feather name={up ? 'arrow-up-right' : 'arrow-down-right'} size={13} color={tone} />
+                  <Text style={[styles.badgeText, { color: tone }]}>{pctText(t.pnlPct)}</Text>
+                  {t.pnlUsd != null ? <Text style={[styles.badgeText, { color: tone, opacity: 0.85 }]}>{signed(t.pnlUsd)}</Text> : null}
+                </View>
+              ) : <Text style={styles.sub}>No buy record</Text>}
+              <View style={styles.more}><Text style={styles.moreText}>PnL card</Text><Feather name="chevron-right" size={15} color={colors.violet} /></View>
+            </View>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+const getStyles = (colors) => StyleSheet.create({
+  hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 28, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(232,217,176,0.22)' },
+  rings: { position: 'absolute', top: 0, right: 0 },
+  heroLabel: { color: GOLD, fontSize: 13 },
+  heroValue: { color: '#fff', fontSize: 44, marginTop: 6 },
+  pnlLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  pnlPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  pnlText: { fontSize: 14, fontWeight: '900' },
+  heroNote: { color: 'rgba(255,255,255,0.62)', fontSize: 12, marginTop: 8 },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { color: 'rgba(255,255,255,0.8)', fontSize: 12, fontWeight: '700' },
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 22, paddingBottom: 10 },
+  heading: { color: colors.textPrimary, fontSize: 21 },
+  count: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
+  sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border },
+  sortOn: { backgroundColor: colors.violet, borderColor: colors.violet },
+  sortText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
+  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  cardTop: { flexDirection: 'row', alignItems: 'center' },
+  symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  symbol: { color: colors.textPrimary, fontSize: 17, fontWeight: '900', flexShrink: 1 },
+  sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  value: { color: colors.textPrimary, fontSize: 19 },
+  track: { height: 4, borderRadius: 2, backgroundColor: colors.border, marginTop: 14, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.violet },
+  cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
+  badgeText: { fontSize: 13, fontWeight: '900' },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  moreText: { color: colors.violet, fontSize: 12, fontWeight: '800' },
+  emptyWrap: { alignItems: 'center', paddingTop: 56, paddingHorizontal: 36 },
+  emptyIcon: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.violet, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { color: colors.textPrimary, fontSize: 24, marginTop: 18 },
+  empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 10, lineHeight: 20 },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, height: 46, paddingHorizontal: 24, borderRadius: 23, backgroundColor: colors.violet },
+  ctaText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+});

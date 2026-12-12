@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
+import MyTokens from '../../components/dex/MyTokens';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
 
@@ -139,12 +140,20 @@ export default function DexScreen({ navigation }) {
           ))}
         </View>
       )}
-      {mineMode && !q && total != null ? (
-        <View style={styles.total}>
-          <Text style={styles.sub}>Total value of your tokens</Text>
-          <Text style={[styles.totalValue, serif]}>{usd(total)}</Text>
-        </View>
-      ) : null}
+      {mineMode && !q ? (
+        loading ? <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : (
+          <MyTokens
+            tokens={tokens}
+            total={total}
+            error={error}
+            refreshing={refreshing}
+            onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
+            onOpen={open}
+            onMarket={() => setMode('market')}
+          />
+        )
+      ) : (
+        <>
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
         <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
@@ -162,6 +171,8 @@ export default function DexScreen({ navigation }) {
           refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }} />}
           ListEmptyComponent={<Text style={styles.empty}>{empty}</Text>}
         />
+      )}
+        </>
       )}
     </View>
   );
