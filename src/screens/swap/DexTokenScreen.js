@@ -9,6 +9,7 @@ import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import TradeSheet from '../../components/dex/TradeSheet';
+import Holders from '../../components/dex/Holders';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
@@ -154,6 +155,8 @@ export default function DexTokenScreen({ route, navigation }) {
             </View>
           </View>
         ) : null}
+
+        {!evm && token ? <Holders mint={mint} price={token.usdPrice} symbol={token.symbol} /> : null}
 
         {evm ? (
           <View style={styles.section}>

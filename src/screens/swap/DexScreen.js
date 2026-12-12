@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
-import { Coin, INK, GOLD, serif, pct, UP, DOWN } from '../../components/dex/kit';
-import { getMarket, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
+import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
+import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
 
 const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
-const TABS = [['trending', 'Trending'], ['gainers', 'Top gainers'], ['losers', 'Top losers']];
+const TABS = [['trending', 'Trending'], ['gainers', 'Top gainers'], ['losers', 'Top losers'], ['mine', 'My tokens']];
 
 export default function DexScreen({ navigation }) {
   const { colors } = useTheme();
@@ -24,16 +24,17 @@ export default function DexScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [total, setTotal] = useState(null);
   const q = query.trim();
-  const remote = !!q && chain === 'solana';
+  const remote = !!q && chain === 'solana' && tab !== 'mine';
 
   useEffect(() => {
     let alive = true;
     setError('');
     if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
-      (remote ? searchTokens(q) : getMarket(chain, tab))
-        .then((r) => { if (alive) setTokens(r.tokens || []); })
+      (remote ? searchTokens(q) : tab === 'mine' ? getPortfolio() : getMarket(chain, tab))
+        .then((r) => { if (alive) { setTokens(r.tokens || []); setTotal(r.totalUsd == null ? null : r.totalUsd); } })
         .catch(() => { if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.'); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
@@ -46,9 +47,11 @@ export default function DexScreen({ navigation }) {
 
   const open = useCallback((token) => navigation.navigate('DexToken', { mint: token.mint, token, chain: token.chain || chain }), [navigation, chain]);
 
+  const usd = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const renderItem = ({ item, index }) => {
     const up = (item.change24h || 0) >= 0;
     const ranked = !q && tab === 'trending';
+    const mine = tab === 'mine' && item.holding != null;
     return (
       <Pressable onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border }]}>
         {ranked ? <Text style={[styles.rank, serif]}>{index + 1}</Text> : null}
@@ -59,11 +62,13 @@ export default function DexScreen({ navigation }) {
             {item.verified === true ? <Feather name="check-circle" size={12} color={colors.violet} /> : null}
             {item.verified === false ? <Feather name="alert-triangle" size={12} color={colors.warning} /> : null}
           </View>
-          <Text style={styles.sub} numberOfLines={1}>{(item.mcap ? formatCompact(item.mcap) + ' market cap' : formatCompact(item.liquidity) + ' liquidity')}</Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {mine ? num(item.holding) + ' ' + item.symbol : (item.mcap ? formatCompact(item.mcap) + ' market cap' : formatCompact(item.liquidity) + ' liquidity')}
+          </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.price, serif]}>{formatPrice(item.usdPrice)}</Text>
-          {item.change24h == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>-</Text> : (
+          <Text style={[styles.price, serif]}>{mine ? usd(item.valueUsd) : formatPrice(item.usdPrice)}</Text>
+          {item.change24h == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>{mine ? formatPrice(item.usdPrice) : '-'}</Text> : (
             <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
               <Text style={[styles.change, { color: up ? UP : DOWN }]}>{pct(item.change24h)}</Text>
             </View>
@@ -74,7 +79,7 @@ export default function DexScreen({ navigation }) {
   };
 
   const heading = q ? 'Results' : TABS.find((x) => x[0] === tab)[1];
-  const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
+  const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : tab === 'mine' ? 'You have not bought any tokens yet. Open Trending and make your first trade.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
 
   return (
     <View style={styles.root}>
@@ -102,7 +107,7 @@ export default function DexScreen({ navigation }) {
         </View>
         <View style={styles.chains}>
           {CHAINS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); }} style={[styles.chain, chain === k && styles.chainOn]}>
+            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); if (tab === 'mine') setTab('trending'); }} style={[styles.chain, chain === k && styles.chainOn]}>
               <Text style={[styles.chainText, chain === k && { color: '#1B1033' }]}>{label}</Text>
             </Pressable>
           ))}
@@ -110,18 +115,24 @@ export default function DexScreen({ navigation }) {
       </LinearGradient>
 
       {q ? null : (
-        <View style={styles.tabs}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
           {TABS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => setTab(k)} style={styles.tab}>
+            <Pressable key={k} onPress={() => { setTab(k); if (k === 'mine') setChain('solana'); }} style={styles.tab}>
               <Text style={[styles.tabText, tab === k && { color: colors.textPrimary }]}>{label}</Text>
               <View style={[styles.underline, tab === k && { backgroundColor: colors.violet }]} />
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       )}
+      {tab === 'mine' && !q && total != null ? (
+        <View style={styles.total}>
+          <Text style={styles.sub}>Total value of your tokens</Text>
+          <Text style={[styles.totalValue, serif]}>{usd(total)}</Text>
+        </View>
+      ) : null}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
+        <Text style={styles.sub}>{tab === 'mine' ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
       </View>
 
       {loading ? <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : (
@@ -154,7 +165,10 @@ const getStyles = (colors) => StyleSheet.create({
   chain: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
   chainOn: { backgroundColor: GOLD, borderColor: GOLD },
   chainText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800' },
-  tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 22 },
+  tabsScroll: { flexGrow: 0, marginTop: 14 },
+  tabs: { paddingHorizontal: 20, gap: 22 },
+  total: { marginHorizontal: 20, marginTop: 14, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
+  totalValue: { color: colors.textPrimary, fontSize: 30, marginTop: 4 },
   tab: { paddingTop: 6 },
   tabText: { color: colors.textSecondary, fontSize: 14, fontWeight: '800', paddingBottom: 7 },
   underline: { height: 3, borderRadius: 2, backgroundColor: 'transparent' },
