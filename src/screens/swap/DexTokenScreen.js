@@ -42,6 +42,7 @@ export default function DexTokenScreen({ route, navigation }) {
   const [copied, setCopied] = useState(false);
   const [pnl, setPnl] = useState(null);
   const [pnlOpen, setPnlOpen] = useState(false);
+  const [pnlErr, setPnlErr] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -54,7 +55,8 @@ export default function DexTokenScreen({ route, navigation }) {
 
   useEffect(() => {
     if (evm || !loaded) return;
-    getPnl(mint).then(setPnl).catch(() => setPnl(null));
+    setPnlErr(false);
+    getPnl(mint).then(setPnl).catch(() => { setPnl(null); setPnlErr(true); });
   }, [mint, loaded, holding]);
 
   useEffect(() => {
@@ -115,8 +117,17 @@ export default function DexTokenScreen({ route, navigation }) {
           </View>
           <Text style={[styles.price, serif]} numberOfLines={1} adjustsFontSizeToFit>{formatPrice(shown)}</Text>
           <View style={styles.changeRow}>
-            <Text style={[styles.change, { color: (change || 0) >= 0 ? '#6EE7B7' : '#FDA4AF' }]}>{pct(change)}</Text>
-            <Text style={styles.name}>{period}</Text>
+            {pnl && pnl.hasTrades && pnl.pnlPct != null && holding > 0 ? (
+              <>
+                <Text style={[styles.change, { color: pnl.pnlPct >= 0 ? '#6EE7B7' : '#FDA4AF' }]}>{pct(pnl.pnlPct)}</Text>
+                <Text style={styles.name}>your profit since you bought</Text>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.change, { color: (change || 0) >= 0 ? '#6EE7B7' : '#FDA4AF' }]}>{pct(change)}</Text>
+                <Text style={styles.name}>{period}</Text>
+              </>
+            )}
           </View>
         </LinearGradient>
 
@@ -161,7 +172,7 @@ export default function DexTokenScreen({ route, navigation }) {
                 </View>
                 <View style={styles.pnlButton}><Feather name="share-2" size={14} color="#fff" /><Text style={styles.pnlButtonText}>PnL card</Text></View>
               </Pressable>
-            ) : pnl && !pnl.hasTrades ? <Text style={[styles.dim, { marginTop: 10 }]}>Profit and loss shows for tokens you buy here.</Text> : null}
+            ) : pnlErr ? <Text style={[styles.dim, { marginTop: 10 }]}>Could not load profit and loss. Update the server and try again.</Text> : pnl && !pnl.hasTrades ? <Text style={[styles.dim, { marginTop: 10 }]}>Profit and loss shows for tokens you buy here.</Text> : null}
           </View>
         ) : null}
 

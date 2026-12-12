@@ -51,7 +51,9 @@ export default function DexScreen({ navigation }) {
 
   const usd = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const renderItem = ({ item, index }) => {
-    const up = (item.change24h || 0) >= 0;
+    const mineMode0 = mineMode && item.holding != null;
+    const shownPct = mineMode0 ? item.pnlPct : item.change24h;
+    const up = (shownPct || 0) >= 0;
     const ranked = !q && !mineMode && tab === 'trending';
     const mine = mineMode && item.holding != null;
     return (
@@ -70,9 +72,9 @@ export default function DexScreen({ navigation }) {
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={[styles.price, serif]}>{mine ? usd(item.valueUsd) : formatPrice(item.usdPrice)}</Text>
-          {item.change24h == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>{mine ? formatPrice(item.usdPrice) : '-'}</Text> : (
+          {shownPct == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>{mine ? 'No buy record' : '-'}</Text> : (
             <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
-              <Text style={[styles.change, { color: up ? UP : DOWN }]}>{pct(item.change24h)}</Text>
+              <Text style={[styles.change, { color: up ? UP : DOWN }]}>{pct(shownPct)}</Text>
             </View>
           )}
         </View>
