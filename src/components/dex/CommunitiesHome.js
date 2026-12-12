@@ -6,12 +6,12 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../UB3Loader';
 import Verified, { Avatar } from './Verified';
 import { INK, GOLD, serif, UP, DOWN, pct } from './kit';
-import { exploreCommunities, myCommunities, joinCommunity, errorText } from '../../services/communityService';
+import { exploreCommunities, myCommunities, joinCommunity, errorText, created } from '../../services/communityService';
 
 const SORTS = [['top', 'Top returns', 'award'], ['popular', 'Popular', 'users'], ['new', 'New', 'star']];
 const PERIODS = [['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All time']];
 
-export default function CommunitiesHome({ navigation }) {
+export default function CommunitiesHome({ navigation, header }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [view, setView] = useState('discover');
@@ -63,6 +63,7 @@ export default function CommunitiesHome({ navigation }) {
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: 32 }}
     >
+      {header}
       {leads === false ? (
         <Pressable onPress={() => navigation.navigate('CommunityCreate')}>
           <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
@@ -79,7 +80,7 @@ export default function CommunitiesHome({ navigation }) {
           <Avatar name={leads.leader.name} photoUrl={leads.leader.photoUrl} size={34} ring={GOLD} />
           <View style={{ flex: 1 }}>
             <Text style={styles.mineTitle} numberOfLines={1}>{leads.name}</Text>
-            <Text style={styles.sub}>Your community · {leads.memberCount} {leads.memberCount === 1 ? 'member' : 'members'}</Text>
+            <Text style={styles.sub}>Your community · {leads.memberCount} {leads.memberCount === 1 ? 'member' : 'members'}{leads.createdAt ? ' · Created ' + created(leads.createdAt) : ''}</Text>
           </View>
           <Feather name="settings" size={18} color={colors.violet} />
         </Pressable>
@@ -132,6 +133,7 @@ export default function CommunitiesHome({ navigation }) {
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.name} numberOfLines={1}>{c.name}</Text>
                 <Text style={styles.sub} numberOfLines={1}>by {c.leader.name} · {c.memberCount} {c.memberCount === 1 ? 'member' : 'members'}</Text>
+                {c.createdAt ? <Text style={styles.sub} numberOfLines={1}>Created {created(c.createdAt)}</Text> : null}
               </View>
               {r.pct != null ? (
                 <View style={[styles.pill, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>

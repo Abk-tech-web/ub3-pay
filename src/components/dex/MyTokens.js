@@ -33,7 +33,7 @@ function AddressChip({ address, styles, colors }) {
   );
 }
 
-export default function MyTokens({ tokens, total, address, error, refreshing, onRefresh, onOpen, onMarket }) {
+export default function MyTokens({ tokens, total, address, error, refreshing, onRefresh, onOpen, onMarket, header }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [sort, setSort] = useState('value');
@@ -58,11 +58,12 @@ export default function MyTokens({ tokens, total, address, error, refreshing, on
   const refresh = <RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={onRefresh} />;
 
   if (error) {
-    return <ScrollView refreshControl={refresh} contentContainerStyle={{ padding: 20 }}><Text style={styles.empty}>{error}</Text></ScrollView>;
+    return <ScrollView refreshControl={refresh} contentContainerStyle={{ padding: 20 }}>{header}<Text style={styles.empty}>{error}</Text></ScrollView>;
   }
   if (!tokens.length) {
     return (
       <ScrollView refreshControl={refresh} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
+        {header}
         <View style={styles.emptyIcon}><Ionicons name="wallet-outline" size={38} color={colors.violet} /></View>
         <Text style={[styles.emptyTitle, serif]}>Your token wallet is empty</Text>
         <Text style={styles.empty}>Every token you buy in Dex is kept here, in your own Solana wallet, with your profit or loss on each one.</Text>
@@ -74,6 +75,7 @@ export default function MyTokens({ tokens, total, address, error, refreshing, on
 
   return (
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+      {header}
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
         <Svg width={260} height={260} style={styles.rings} pointerEvents="none">
           {[50, 90, 130].map((r) => <Circle key={r} cx={260} cy={0} r={r} stroke={GOLD} strokeOpacity={0.16} strokeWidth={1} fill="none" />)}

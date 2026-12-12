@@ -32,3 +32,9 @@ export const errorText = (e) => {
   };
   return map[c] || 'Something went wrong. Try again.';
 };
+
+export const created = (t) => {
+  if (!t) return '';
+  const d = new Date(t);
+  return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getFullYear();
+};

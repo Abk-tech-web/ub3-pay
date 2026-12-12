@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -100,42 +100,8 @@ export default function DexScreen({ navigation }) {
   const heading = q ? 'Results' : mineMode ? 'Token wallet' : TABS.find((x) => x[0] === tab)[1];
   const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : mineMode ? 'You have not bought any tokens yet. Switch to Market and make your first trade.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
 
-  return (
-    <View style={styles.root}>
-      <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
-        <View style={styles.heroTop}>
-          {navigation.getState && navigation.getState().index > 0 ? (
-            <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
-          ) : null}
-          <View>
-            <Text style={[styles.title, serif]}>UB3 Exchange</Text>
-            <Text style={styles.subtitle}>Trade Solana tokens from your wallet</Text>
-          </View>
-        </View>
-        <View style={styles.search}>
-          <Feather name="search" size={18} color={GOLD} />
-          <TextInput
-            style={styles.input}
-            placeholder={chain === 'solana' ? 'Search name or paste an address' : 'Filter this list by name'}
-            placeholderTextColor="rgba(255,255,255,0.55)"
-            autoCapitalize="none"
-            autoCorrect={false}
-            value={query}
-            onChangeText={setQuery}
-          />
-          {query ? <Pressable onPress={() => setQuery('')} hitSlop={10}><Feather name="x" size={18} color="#fff" /></Pressable> : null}
-        </View>
-        <View style={styles.chains}>
-          {CHAINS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); setMode('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
-              <ChainIcon chain={k} label={label} size={20} />
-              <Text style={[styles.chainText, chain === k && { color: '#1B1033' }]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      </LinearGradient>
-
+  const top = (
+    <>
       <View style={styles.modeWrap}>
         {MODES.map(([k, label, caption, icon]) => {
           const on = mode === k;
@@ -177,10 +143,49 @@ export default function DexScreen({ navigation }) {
           })}
         </View>
       )}
+    </>
+  );
+
+  return (
+    <View style={styles.root}>
+      <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+        <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
+        <View style={styles.heroTop}>
+          {navigation.getState && navigation.getState().index > 0 ? (
+            <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          ) : null}
+          <View>
+            <Text style={[styles.title, serif]}>UB3 Exchange</Text>
+            <Text style={styles.subtitle}>Trade Solana tokens from your wallet</Text>
+          </View>
+        </View>
+        <View style={styles.search}>
+          <Feather name="search" size={18} color={GOLD} />
+          <TextInput
+            style={styles.input}
+            placeholder={chain === 'solana' ? 'Search name or paste an address' : 'Filter this list by name'}
+            placeholderTextColor="rgba(255,255,255,0.55)"
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={query}
+            onChangeText={setQuery}
+          />
+          {query ? <Pressable onPress={() => setQuery('')} hitSlop={10}><Feather name="x" size={18} color="#fff" /></Pressable> : null}
+        </View>
+        <View style={styles.chains}>
+          {CHAINS.map(([k, label]) => (
+            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); setMode('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
+              <ChainIcon chain={k} label={label} size={20} />
+              <Text style={[styles.chainText, chain === k && { color: '#1B1033' }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </LinearGradient>
+
       {commMode ? (
-        <CommunitiesHome navigation={navigation} />
+        <CommunitiesHome navigation={navigation} header={top} />
       ) : mineMode && !q ? (
-        loading ? <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : (
+        loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}<View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
           <MyTokens
             tokens={tokens}
             total={total}
@@ -190,17 +195,26 @@ export default function DexScreen({ navigation }) {
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
             onOpen={open}
             onMarket={() => setMode('market')}
+            header={top}
           />
         )
       ) : (
         <>
+      {loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
         <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
       </View>
 
-      {loading ? <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View> : (
+<View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
         <FlatList
+          ListHeaderComponent={<>{top}
+      <View style={styles.listHead}>
+        <Text style={[styles.heading, serif]}>{heading}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
+      </View>
+
+</>}
           data={shown}
           keyExtractor={(t) => t.chain + t.mint}
           renderItem={renderItem}

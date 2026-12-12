@@ -10,7 +10,7 @@ import PriceLine from '../../components/dex/PriceLine';
 import Verified, { Avatar } from '../../components/dex/Verified';
 import { Coin, INK, GOLD, serif, UP, DOWN, pct } from '../../components/dex/kit';
 import { followMember, trackerError } from '../../services/trackerService';
-import { getCommunity, joinCommunity, leaveCommunity, saveCommunity, getCommunityMembers, ago, errorText } from '../../services/communityService';
+import { getCommunity, joinCommunity, leaveCommunity, saveCommunity, getCommunityMembers, ago, errorText, created } from '../../services/communityService';
 
 const PERIODS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All time']];
 const DELAYS = [[0, 'Live'], [5, '5 min'], [15, '15 min'], [60, '1 hour']];
@@ -91,6 +91,7 @@ export default function CommunityScreen({ navigation, route }) {
             <View style={{ flex: 1, marginLeft: 14 }}>
               <Text style={[styles.title, serif]} numberOfLines={2}>{c.name}</Text>
               <Text style={styles.heroSub}>@{c.handle} · led by {leader.name}</Text>
+              {c.createdAt ? <Text style={styles.heroSub}>Created {created(c.createdAt)}</Text> : null}
             </View>
           </View>
           <View style={styles.badges}>
