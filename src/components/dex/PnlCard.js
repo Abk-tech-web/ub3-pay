@@ -1,12 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import ViewShot from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import Svg, { Circle } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { Glow, usePalette } from '../PinParts';
-import Logo from '../Logo';
+import { useAuth } from '../../context/AuthContext';
 import { Coin, GOLD, serif } from './kit';
 import { formatCompact } from '../../services/dexService';
 
@@ -21,7 +21,7 @@ const percent = (n) => (n == null ? '-' : (n < 0 ? '-' : '+') + Math.abs(n).toFi
 const money = (n) => (n == null ? '-' : '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
 
 // The card people share. It is drawn on its own so it looks the same on every phone.
-export function PnlCardView({ card, showUsd }) {
+export function PnlCardView({ card, showUsd, viewer }) {
   const win = (card.pnlUsd || 0) >= 0;
   const tone = win ? GAIN : LOSS;
   const big = showUsd ? usd(card.pnlUsd || 0) : percent(card.pnlPct);
@@ -54,8 +54,21 @@ export function PnlCardView({ card, showUsd }) {
       </View>
 
       <View style={styles.foot}>
-        <Logo size={20} />
-        <Text style={styles.dim}>Trade Solana tokens on UB3 Pay</Text>
+        {viewer ? (
+          <View style={styles.who}>
+            <View style={styles.avatar}>
+              {viewer.photoUrl ? <Image source={{ uri: viewer.photoUrl }} style={styles.avatarImg} /> : <Text style={styles.avatarLetter}>{viewer.name.charAt(0).toUpperCase()}</Text>}
+            </View>
+            <View style={{ flex: 1 }}>
+              <View style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>{viewer.name}</Text>
+                <Feather name="check-circle" size={13} color={GAIN} />
+              </View>
+              <Text style={styles.dim}>Verified on UB3 Pay</Text>
+            </View>
+          </View>
+        ) : <Text style={[styles.dim, { flex: 1 }]}>Trade Solana tokens on UB3 Pay</Text>}
+        <View style={styles.plate}><Image source={require('./ub3-logo.png')} style={styles.plateImg} resizeMode="contain" /></View>
       </View>
     </LinearGradient>
   );
@@ -68,6 +81,36 @@ export default function PnlShare({ card }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const shot = useRef(null);
+  const { user } = useAuth();
+  const fullName = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
+  const canShowName = !!(user && user.bvnVerified === true && fullName);
+  const [showName, setShowName] = useState(true);
+  const viewer = canShowName && showName ? { name: fullName, photoUrl: user.photoUrl || null } : null;
+
+  const save = async () => {
+    setBusy(true);
+    setNote('');
+    try {
+      const uri = await shot.current.capture();
+      let ML = null;
+      try { ML = require('expo-media-library'); } catch (e) { ML = null; }
+      let saved = false;
+      if (ML) {
+        try {
+          const perm = await ML.requestPermissionsAsync(true);
+          if (perm && perm.granted) { await ML.saveToLibraryAsync(uri); saved = true; }
+          else { setNote('Allow photo access in your phone settings to save the card.'); return; }
+        } catch (e) { saved = false; }
+      }
+      if (saved) setNote('Saved to your gallery.');
+      else if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save your PnL card' }); setNote('Pick Save to device from the list.'); }
+      else setNote('Could not save on this phone.');
+    } catch (e) {
+      setNote('Could not make the image. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const share = async () => {
     setBusy(true);
@@ -86,7 +129,7 @@ export default function PnlShare({ card }) {
   return (
     <View>
       <ViewShot ref={shot} options={{ format: 'png', quality: 1, result: 'tmpfile' }} style={{ borderRadius: 26, overflow: 'hidden' }}>
-        <PnlCardView card={card} showUsd={showUsd} />
+        <PnlCardView card={card} showUsd={showUsd} viewer={viewer} />
       </ViewShot>
       <View style={styles.controls}>
         <View style={[styles.switch, { borderColor: p.keyEdge, backgroundColor: p.keyFill }]}>
@@ -96,11 +139,23 @@ export default function PnlShare({ card }) {
             </Pressable>
           ))}
         </View>
-        <Pressable onPress={share} disabled={busy} style={[styles.share, { backgroundColor: p.colors.violet, opacity: busy ? 0.6 : 1 }]}>
-          <Feather name="share-2" size={16} color="#fff" />
-          <Text style={styles.shareText}>{busy ? 'Preparing' : 'Share'}</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable onPress={save} disabled={busy} style={[styles.share, styles.saveBtn, { flex: 1, justifyContent: 'center' }, { borderColor: p.colors.violet, opacity: busy ? 0.6 : 1 }]}>
+            <Feather name="download" size={16} color={p.colors.violet} />
+            <Text style={[styles.shareText, { color: p.colors.violet }]}>Save</Text>
+          </Pressable>
+          <Pressable onPress={share} disabled={busy} style={[styles.share, { flex: 1, justifyContent: 'center', backgroundColor: p.colors.violet, opacity: busy ? 0.6 : 1 }]}>
+            <Feather name="share-2" size={16} color="#fff" />
+            <Text style={styles.shareText}>{busy ? 'Wait' : 'Share'}</Text>
+          </Pressable>
+        </View>
       </View>
+      {canShowName ? (
+        <Pressable onPress={() => setShowName((v) => !v)} style={styles.nameToggle}>
+          <Feather name={showName ? 'check-square' : 'square'} size={16} color={p.colors.violet} />
+          <Text style={{ color: p.sub, fontSize: 13 }}>Show my name and photo on the card</Text>
+        </Pressable>
+      ) : null}
       {note ? <Text style={[styles.note, { color: p.danger }]}>{note}</Text> : null}
     </View>
   );
@@ -119,11 +174,21 @@ const styles = StyleSheet.create({
   stat: { flex: 1 },
   value: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 4 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 30, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(232,217,176,0.22)' },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 },
-  switch: { flexDirection: 'row', borderWidth: 1, borderRadius: 20, padding: 3 },
+  controls: { marginTop: 14, gap: 12 },
+  switch: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderRadius: 20, padding: 3 },
   switchItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 17 },
   switchText: { fontSize: 13, fontWeight: '800' },
-  share: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22, height: 42, borderRadius: 21 },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 42, borderRadius: 21 },
   shareText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  saveBtn: { borderWidth: 1.5, backgroundColor: 'transparent' },
+  nameToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 10 },
+  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#5B3FD0', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: GOLD },
+  avatarImg: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  avatarLetter: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  name: { color: '#fff', fontSize: 14, fontWeight: '800', flexShrink: 1 },
+  plate: { backgroundColor: '#000', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(232,217,176,0.35)', paddingHorizontal: 6, paddingVertical: 2 },
+  plateImg: { width: 78, height: 36 },
   note: { fontSize: 12, marginTop: 8, textAlign: 'center' },
 });
