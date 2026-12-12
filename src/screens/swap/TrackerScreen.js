@@ -8,7 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import { Coin, INK, GOLD, serif, UP, DOWN } from '../../components/dex/kit';
-import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, trackerError } from '../../services/trackerService';
+import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, checkConnection, trackerError } from '../../services/trackerService';
 import { ago } from '../../services/communityService';
 
 const KIND = {
@@ -37,6 +37,8 @@ export default function TrackerScreen({ navigation }) {
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState(null);
   const marked = useRef(false);
+  const [conn, setConn] = useState(null);
+  const [checking, setChecking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -76,6 +78,11 @@ export default function TrackerScreen({ navigation }) {
   const patch = async (f, body) => {
     try { await followSettings(Object.assign({ address: f.address }, body)); await load(); setEdit((cur) => (cur ? Object.assign({}, cur, body, body.types ? { types: Object.assign({}, cur.types, body.types) } : {}) : cur)); }
     catch (e) { setError(trackerError(e)); }
+  };
+  const check = async () => {
+    setChecking(true);
+    try { setConn(await checkConnection()); } catch (e) { setConn({ live: false, error: trackerError(e) }); }
+    finally { setChecking(false); }
   };
   const remove = async (f) => {
     try { await unfollowWallet(f.address); setEdit(null); await load(); } catch (e) { setError(trackerError(e)); }
@@ -165,6 +172,17 @@ export default function TrackerScreen({ navigation }) {
 
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={[styles.statusDot, { backgroundColor: conn ? (conn.live ? '#34D399' : '#F43F5E') : colors.textSecondary }]} />
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.walletName}>{conn ? (conn.live ? 'Live. Alerts are on' : 'Not connected') : 'Connection'}</Text>
+                  <Text style={styles.sub}>{conn ? (conn.live ? conn.watching + (conn.watching === 1 ? ' wallet is' : ' wallets are') + ' being watched.' : (conn.error || 'Could not connect.')) : 'Tap Check to make sure alerts can reach you.'}</Text>
+                </View>
+                <Pressable onPress={check} disabled={checking} style={[styles.checkBtn, checking && { opacity: 0.5 }]}><Text style={styles.checkText}>{checking ? 'Checking' : 'Check'}</Text></Pressable>
+              </View>
+            </View>
+
+            <View style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
                   <Text style={styles.walletName}>Let others track my wallet</Text>
                   <Text style={styles.sub}>Off by default. When on, people in your communities can follow your buys, sells and transfers. You can turn it off any time.</Text>
@@ -233,6 +251,9 @@ const getStyles = (colors) => StyleSheet.create({
   wallet: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 10, padding: 14, borderRadius: 20, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   walletIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(139,92,246,0.14)', alignItems: 'center', justifyContent: 'center' },
   walletName: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
+  statusDot: { width: 12, height: 12, borderRadius: 6 },
+  checkBtn: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: colors.violet },
+  checkText: { color: colors.violet, fontSize: 13, fontWeight: '800' },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: { backgroundColor: colors.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, borderWidth: 1, borderColor: colors.border },
   copy: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, marginBottom: 6 },
