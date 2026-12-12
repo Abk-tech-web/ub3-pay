@@ -68,7 +68,10 @@ export function PnlCardView({ card, showUsd, viewer }) {
             </View>
           </View>
         ) : <Text style={[styles.dim, { flex: 1 }]}>Trade Solana tokens on UB3 Pay</Text>}
-        <View style={styles.plate}><Image source={require('./ub3-logo.png')} style={styles.plateImg} resizeMode="contain" /></View>
+        <View style={styles.brand}>
+          <View style={styles.logoPlate}><Image source={require('../../../assets/icon.png')} style={styles.logo} resizeMode="cover" /></View>
+          <Text style={styles.brandText}>UB3 Pay</Text>
+        </View>
       </View>
     </LinearGradient>
   );
@@ -185,12 +188,16 @@ const styles = StyleSheet.create({
   shareText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   saveBtn: { borderWidth: 1.5, backgroundColor: 'transparent' },
   nameToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
-  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingRight: 10 },
+  who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 8 },
   avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#5B3FD0', overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: GOLD },
   avatarImg: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   avatarLetter: { color: '#fff', fontWeight: '800', fontSize: 15 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   name: { color: '#fff', fontSize: 14, fontWeight: '800', flexShrink: 1 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoPlate: { width: 28, height: 28, borderRadius: 9, backgroundColor: '#fff', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 28, height: 28 },
+  brandText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 0.3 },
   plate: { backgroundColor: '#000', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(232,217,176,0.35)', paddingHorizontal: 6, paddingVertical: 2 },
   plateImg: { width: 78, height: 36 },
   note: { fontSize: 12, marginTop: 8, textAlign: 'center' },
