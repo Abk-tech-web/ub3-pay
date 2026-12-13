@@ -13,7 +13,7 @@ export const markRead = () => apiPost('/tracker/read', {});
 export const trackerError = (e) => {
   const c = e && (e.code || e.error || e.message);
   const map = {
-    bad_address: 'That is not a valid Solana wallet address. Paste the full address.',
+    bad_address: 'That is not a valid wallet address. Paste the full Solana, Base or BNB Chain address.',
     limit_reached: 'You are tracking the most wallets allowed. Remove one first.',
     own_wallet: 'That is your own wallet.',
     not_shared: 'This person has not agreed to be tracked.',

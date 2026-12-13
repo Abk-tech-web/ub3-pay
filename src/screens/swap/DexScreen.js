@@ -141,7 +141,7 @@ export default function DexScreen({ navigation }) {
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.trackTitle}>Wallet tracker</Text>
-          <Text style={styles.trackSub} numberOfLines={2}>{unread ? unread + ' new alert' + (unread > 1 ? 's' : '') + '. Tap to see what your tracked wallets did.' : 'Follow any wallet. Get an alert when it buys, sells or sends.'}</Text>
+          <Text style={styles.trackSub} numberOfLines={2}>{unread ? unread + ' new alert' + (unread > 1 ? 's' : '') + '. Tap to see what your tracked wallets did.' : 'Follow any wallet on Solana, Base or BNB. Get an alert when it buys, sells or sends.'}</Text>
         </View>
         <Feather name="chevron-right" size={20} color={colors.textSecondary} />
       </Pressable>

@@ -18,6 +18,11 @@ const KIND = {
   send: { icon: 'send', color: '#F59E0B', label: 'Send' },
   receive: { icon: 'download', color: '#38BDF8', label: 'Receive' },
 };
+const EXPLORER = {
+  solana: { name: 'Solscan', tx: (h) => 'https://solscan.io/tx/' + h, acct: (a) => 'https://solscan.io/account/' + a },
+  base: { name: 'Basescan', tx: (h) => 'https://basescan.org/tx/' + h, acct: (a) => 'https://basescan.org/address/' + a },
+  bsc: { name: 'BscScan', tx: (h) => 'https://bscscan.com/tx/' + h, acct: (a) => 'https://bscscan.com/address/' + a },
+};
 const SOURCE = { leader: 'Leader', member: 'Member', custom: 'Pasted address' };
 const TYPES = [['buy', 'Buys'], ['sell', 'Sells'], ['swap', 'Swaps'], ['send', 'Sends'], ['receive', 'Receives']];
 
@@ -106,7 +111,7 @@ export default function TrackerScreen({ navigation }) {
           <Glow id="trkGlow" size={300} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
           <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           <Text style={[styles.title, serif]}>Wallet tracker</Text>
-          <Text style={styles.heroSub}>Follow any Solana wallet and get an alert the moment it buys, sells, swaps, sends or receives.</Text>
+          <Text style={styles.heroSub}>Follow any Solana, Base or BNB Chain wallet and get an alert the moment it buys, sells, swaps, sends or receives.</Text>
         </LinearGradient>
 
         <View style={styles.seg}>
@@ -155,7 +160,7 @@ export default function TrackerScreen({ navigation }) {
             <View style={styles.card}>
               <Text style={[styles.heading, serif]}>Follow a wallet</Text>
               <Text style={styles.label}>Wallet address</Text>
-              <TextInput value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} placeholder="Paste a Solana address" placeholderTextColor={colors.textSecondary} style={styles.input} />
+              <TextInput value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} placeholder="Paste a Solana, Base or BNB address" placeholderTextColor={colors.textSecondary} style={styles.input} />
               <Text style={styles.label}>Name (optional)</Text>
               <TextInput value={label} onChangeText={setLabel} maxLength={24} placeholder="Whale 1" placeholderTextColor={colors.textSecondary} style={styles.input} />
               <Pressable onPress={add} disabled={busy || address.trim().length < 32} style={[styles.cta, { alignSelf: 'stretch', marginTop: 16 }, (busy || address.trim().length < 32) && { opacity: 0.45 }]}>
@@ -169,7 +174,7 @@ export default function TrackerScreen({ navigation }) {
                 <View style={styles.walletIcon}><Feather name="eye" size={18} color={colors.violet} /></View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={styles.walletName} numberOfLines={1}>{f.label}</Text>
-                  <Text style={styles.sub}>{f.address.slice(0, 5)}...{f.address.slice(-5)} · {SOURCE[f.source] || 'Wallet'}</Text>
+                  <Text style={styles.sub}>{f.address.slice(0, 5)}...{f.address.slice(-5)} · {f.chain === 'evm' ? 'Base and BNB · ' : ''}{SOURCE[f.source] || 'Wallet'}</Text>
                 </View>
                 {f.muted ? <Feather name="bell-off" size={16} color={colors.textSecondary} /> : <Feather name="chevron-right" size={18} color={colors.textSecondary} />}
               </Pressable>
@@ -182,6 +187,7 @@ export default function TrackerScreen({ navigation }) {
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.walletName}>{conn ? (conn.live ? 'Live. Alerts are on' : 'Not connected') : 'Connection'}</Text>
                   <Text style={styles.sub}>{conn ? (conn.live ? conn.watching + (conn.watching === 1 ? ' wallet is' : ' wallets are') + ' being watched.' : (conn.error || 'Could not connect.')) : 'Tap Check to make sure alerts can reach you.'}</Text>
+                  {conn && conn.evm && conn.evm.watching ? <Text style={[styles.sub, conn.evm.error ? { color: DOWN } : null]}>{conn.evm.error ? 'Base and BNB: ' + conn.evm.error : 'Base and BNB: ' + conn.evm.watching + (conn.evm.watching === 1 ? ' wallet' : ' wallets') + ' watched' + (conn.evm.lastHookAt ? ', last data ' + ago(conn.evm.lastHookAt) : ', no data yet')}</Text> : null}
                   {conn ? <Text style={styles.sub}>{conn.lastHookAt ? 'Last data received ' + ago(conn.lastHookAt) + ' (' + conn.hookCount + ' total)' : 'No data received from the network yet.'}</Text> : null}
                   {conn && conn.rejected ? <Text style={[styles.sub, { color: DOWN }]}>{conn.rejected} deliveries were rejected. Tap Check, then ask support.</Text> : null}
                   {conn && conn.lastSkip ? <Text style={styles.sub}>Last ignored {ago(conn.lastSkip.at)}: {conn.lastSkip.why}</Text> : null}
@@ -207,6 +213,7 @@ export default function TrackerScreen({ navigation }) {
         <Pressable style={styles.backdrop} onPress={() => setDetail(null)} />
         {detail ? (() => {
           const d = detail; const k = KIND[d.type] || KIND.swap;
+          const ex = EXPLORER[d.chain || 'solana'] || EXPLORER.solana;
           const row = (label, value, link) => value ? (
             <View style={styles.dRow}>
               <View style={{ flex: 1 }}>
@@ -226,16 +233,16 @@ export default function TrackerScreen({ navigation }) {
                   <Text style={styles.sub}>{k.label} · {ago(d.at)}</Text>
                 </View>
               </View>
-              {row('Tracked wallet' + (d.label ? ' (' + d.label + ')' : ''), d.address, 'https://solscan.io/account/' + d.address)}
-              {row(d.type === 'send' ? 'Sent to' : 'Received from', d.other, d.other ? 'https://solscan.io/account/' + d.other : null)}
-              {row('Transaction', d.sig, 'https://solscan.io/tx/' + d.sig)}
-              <Pressable onPress={() => Linking.openURL('https://solscan.io/tx/' + d.sig)} style={styles.cta}>
-                <Feather name="external-link" size={17} color="#fff" /><Text style={styles.ctaText}>View on Solscan</Text>
+              {row('Tracked wallet' + (d.label ? ' (' + d.label + ')' : ''), d.address, ex.acct(d.address))}
+              {row(d.type === 'send' ? 'Sent to' : 'Received from', d.other, d.other ? ex.acct(d.other) : null)}
+              {row('Transaction', d.sig, ex.tx(d.sig))}
+              <Pressable onPress={() => Linking.openURL(ex.tx(d.sig))} style={styles.cta}>
+                <Feather name="external-link" size={17} color="#fff" /><Text style={styles.ctaText}>{'View on ' + ex.name}</Text>
               </Pressable>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <Pressable onPress={() => Linking.openURL('https://explorer.solana.com/tx/' + d.sig)} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Solana Explorer</Text></Pressable>
+                {(d.chain || 'solana') === 'solana' ? <Pressable onPress={() => Linking.openURL('https://explorer.solana.com/tx/' + d.sig)} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Solana Explorer</Text></Pressable> : null}
                 {d.mint && d.type !== 'send' && d.type !== 'receive' ? (
-                  <Pressable onPress={() => { setDetail(null); navigation.navigate('DexToken', { mint: d.mint, token: { mint: d.mint, symbol: d.symbol, icon: d.icon, chain: 'solana' }, chain: 'solana' }); }} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Open token</Text></Pressable>
+                  <Pressable onPress={() => { setDetail(null); navigation.navigate('DexToken', { mint: d.mint, token: { mint: d.mint, symbol: d.symbol, icon: d.icon, chain: d.chain || 'solana' }, chain: d.chain || 'solana' }); }} style={[styles.checkBtn, { flex: 1, alignItems: 'center' }]}><Text style={styles.checkText}>Open token</Text></Pressable>
                 ) : null}
               </View>
             </View>
