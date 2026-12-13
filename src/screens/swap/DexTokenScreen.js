@@ -48,10 +48,12 @@ export default function DexTokenScreen({ route, navigation }) {
 
   const load = useCallback(() => {
     setFailed(false);
-    const req = evm ? getEvmToken(chain, mint) : getToken(mint);
-    return req
+    // Data sources are sometimes busy for a moment, so try a few times quietly before showing an error.
+    let n = 0;
+    const go = () => (evm ? getEvmToken(chain, mint) : getToken(mint))
       .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol, minGas: r.minGas, minUsd: r.minUsd, partial: r.partial }); setLoaded(true); })
-      .catch(() => setFailed(true));
+      .catch(() => { n += 1; if (n < 4) return new Promise((res) => setTimeout(res, 1500 * n)).then(go); setFailed(true); return null; });
+    return go();
   }, [mint, chain]);
 
   useEffect(() => { load(); }, [load]);
@@ -66,9 +68,11 @@ export default function DexTokenScreen({ route, navigation }) {
     let alive = true;
     setPoints(null);
     setScrub(null);
-    getTokenChart(mint, tf, chain)
-      .then((r) => { if (alive) setPoints(r.points || []); })
-      .catch(() => { if (alive) setPoints([]); });
+    let n = 0;
+    const go = () => getTokenChart(mint, tf, chain)
+      .then((r) => { if (!alive) return null; if ((r.points || []).length > 1 || n >= 2) { setPoints(r.points || []); return null; } n += 1; return new Promise((res) => setTimeout(res, 2000 * n)).then(() => alive && go()); })
+      .catch(() => { if (!alive) return null; n += 1; if (n < 3) return new Promise((res) => setTimeout(res, 2000 * n)).then(() => alive && go()); setPoints([]); return null; });
+    go();
     return () => { alive = false; };
   }, [mint, tf, retry]);
 
