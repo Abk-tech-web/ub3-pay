@@ -15,7 +15,7 @@ import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
-import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
+import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, getLimits, cancelLimit, formatPrice, formatCompact } from '../../services/dexService';
 
 const FRAMES = [['1H', 'past hour'], ['1D', 'past day'], ['1W', 'past week'], ['1M', 'past month']];
 
@@ -45,6 +45,8 @@ export default function DexTokenScreen({ route, navigation }) {
   const [pnl, setPnl] = useState(null);
   const [pnlOpen, setPnlOpen] = useState(false);
   const [pnlErr, setPnlErr] = useState(false);
+  const [preset, setPreset] = useState(null);
+  const [orders, setOrders] = useState([]);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -57,6 +59,10 @@ export default function DexTokenScreen({ route, navigation }) {
   }, [mint, chain]);
 
   useEffect(() => { load(); }, [load]);
+
+  const loadOrders = useCallback(() => getLimits(chain, mint).then((r) => setOrders(r.orders || [])).catch(() => {}), [chain, mint]);
+  useEffect(() => { loadOrders(); }, [loadOrders]);
+  const cancel = (id) => cancelLimit(id).then(loadOrders).catch(loadOrders);
 
   useEffect(() => {
     if (!loaded) return;
@@ -91,7 +97,8 @@ export default function DexTokenScreen({ route, navigation }) {
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
-  const trade = (s) => { setSide(s); setSheet(true); };
+  const trade = (s) => { setPreset(null); setSide(s); setSheet(true); };
+  const quickTrade = (s, p) => { setPreset(Object.assign({ side: s, nonce: Date.now() }, p)); setSide(s); setSheet(true); };
 
   const done = () => {
     load();
@@ -158,6 +165,47 @@ export default function DexTokenScreen({ route, navigation }) {
           </View>
           <Text style={styles.credit}>Chart data: GeckoTerminal</Text>
         </View>
+
+        {token && loaded && !token.blocked ? (
+          <View style={styles.section}>
+            <Text style={[styles.heading, serif]}>Quick trade</Text>
+            <View style={styles.quickRow}>
+              <Text style={styles.quickLabel}>Buy</Text>
+              {[1, 5, 10, 25].filter((u) => u >= (extra.minUsd || (evm ? 1 : 5))).map((u) => (
+                <Pressable key={'b' + u} onPress={() => quickTrade('buy', { usd: u })} style={[styles.quickChip, { borderColor: UP }]}><Text style={[styles.quickText, { color: UP }]}>{'$' + u}</Text></Pressable>
+              ))}
+            </View>
+            {holding > 0 ? (
+              <View style={styles.quickRow}>
+                <Text style={styles.quickLabel}>Sell</Text>
+                {[[0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, 'All']].map(([f, l]) => (
+                  <Pressable key={'s' + f} onPress={() => quickTrade('sell', { pct: f })} style={[styles.quickChip, { borderColor: DOWN }]}><Text style={[styles.quickText, { color: DOWN }]}>{l}</Text></Pressable>
+                ))}
+              </View>
+            ) : null}
+            <Text style={[styles.dim, { marginTop: 8 }]}>One tap prepares the trade with the best price. You confirm with your PIN.</Text>
+          </View>
+        ) : null}
+
+        {orders.length ? (
+          <View style={styles.section}>
+            <Text style={[styles.heading, serif]}>Limit orders</Text>
+            {orders.slice(0, 8).map((o) => {
+              const live = o.status === 'open' || o.status === 'executing';
+              const tone = o.status === 'filled' ? UP : live ? GOLD : colors.textSecondary;
+              return (
+                <View key={o.id} style={styles.order}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.orderTitle}>{(o.side === 'buy' ? 'Buy at ' : 'Sell at ') + formatPrice(o.target)}</Text>
+                    <Text style={styles.dim}>{(o.side === 'buy' ? 'Spend ' + o.amount + ' ' + o.quoteSymbol : 'Sell ' + (o.amount === 'max' ? 'all' : o.amount) + ' ' + o.symbol) + (live ? '  \u00B7  expires ' + new Date(o.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' }) : '')}</Text>
+                  </View>
+                  <Text style={[styles.orderStatus, { color: tone }]}>{o.status === 'open' ? 'Waiting' : o.status === 'executing' ? 'Filling' : o.status.charAt(0).toUpperCase() + o.status.slice(1)}</Text>
+                  {o.status === 'open' ? <Pressable onPress={() => cancel(o.id)} hitSlop={8} style={styles.cancel}><Feather name="x" size={15} color={colors.textSecondary} /></Pressable> : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {failed ? (
           <Pressable onPress={load} style={styles.section}><Text style={[styles.dim, { color: colors.danger }]}>Could not load your balance. Tap to try again.</Text></Pressable>
@@ -269,7 +317,7 @@ export default function DexTokenScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} minGas={extra.minGas} minUsd={extra.minUsd} onClose={() => setSheet(false)} onDone={done} /> : null}
+      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} minGas={extra.minGas} minUsd={extra.minUsd} preset={preset} onOrder={loadOrders} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
 }
@@ -315,6 +363,14 @@ const getStyles = (colors) => StyleSheet.create({
   statValue: { color: colors.textPrimary, fontSize: 18 },
   check: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 9 },
   checkText: { flex: 1, color: colors.textPrimary, fontSize: 13, lineHeight: 19 },
+  quickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  quickLabel: { width: 36, color: colors.textSecondary, fontSize: 13, fontWeight: '800' },
+  quickChip: { flex: 1, height: 38, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  quickText: { fontSize: 14, fontWeight: '900' },
+  order: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  orderTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '800' },
+  orderStatus: { fontSize: 12, fontWeight: '800' },
+  cancel: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.bg },
   action: { flex: 1, height: 54, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.4 },

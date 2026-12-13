@@ -28,3 +28,6 @@ export function formatCompact(n) {
 export const getPnlEvm = (chain, addr) => apiGet('/dex/pnl-evm/' + chain + '/' + addr);
 export const getEvmHolders = (chain, addr) => apiGet('/dex/evm-holders/' + chain + '/' + addr);
 export const getEvmToken = (chain, addr) => apiGet('/dex/evm-token/' + chain + '/' + addr);
+export const createLimit = (body, pin) => apiPost('/dex/limit', Object.assign({}, body, { pin }));
+export const getLimits = (chain, mint) => apiGet('/dex/limits' + (mint ? '?chain=' + chain + '&mint=' + mint : ''));
+export const cancelLimit = (id) => apiPost('/dex/limit/' + id + '/cancel', {});

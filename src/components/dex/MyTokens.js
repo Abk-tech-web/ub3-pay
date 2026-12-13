@@ -60,19 +60,6 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
   if (error) {
     return <ScrollView refreshControl={refresh} contentContainerStyle={{ padding: 20 }}>{header}<Text style={styles.empty}>{error}</Text></ScrollView>;
   }
-  if (!tokens.length) {
-    return (
-      <ScrollView refreshControl={refresh} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
-        {header}
-        <View style={styles.emptyIcon}><Ionicons name="wallet-outline" size={38} color={colors.violet} /></View>
-        <Text style={[styles.emptyTitle, serif]}>Your token wallet is empty</Text>
-        <Text style={styles.empty}>Every token you buy in Dex is kept here, in your own Solana wallet, with your profit or loss on each one.</Text>
-        <View style={{ marginTop: 16 }}><AddressChip address={address} styles={styles} colors={colors} /></View>
-        <Pressable onPress={onMarket} style={styles.cta}><Feather name="bar-chart-2" size={16} color="#fff" /><Text style={styles.ctaText}>Explore the market</Text></Pressable>
-      </ScrollView>
-    );
-  }
-
   return (
     <ScrollView refreshControl={refresh} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
       {header}
@@ -84,7 +71,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         <View style={styles.heroHead}>
           <View style={styles.walletBadge}><Ionicons name="wallet-outline" size={18} color={GOLD} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.heroTitle}>Token wallet</Text>
+            <Text style={[styles.heroTitle, serif]}>Token wallet</Text>
             <Text style={styles.heroSmall}>Every token you buy in Dex is kept here</Text>
           </View>
         </View>
@@ -98,11 +85,13 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
             </View>
             <Text style={styles.heroNote}>your profit since you bought</Text>
           </View>
-        ) : <Text style={styles.heroNote}>Buy a token here to see your profit and loss</Text>}
+        ) : <Text style={styles.heroNote}>{tokens.length ? 'Buy a token here to see your profit and loss' : 'Nothing held yet. Your profit and loss will show here.'}</Text>}
 
         <View style={{ marginTop: 14, alignSelf: 'flex-start', gap: 8 }}>
           <AddressChip address={address} styles={styles} colors={colors} />
-          {evmAddress ? <AddressChip address={evmAddress} label="Base and BNB wallet" styles={styles} colors={colors} /> : null}
+          {evmAddress ? <AddressChip address={evmAddress} label="Base and BNB wallet" styles={styles} colors={colors} /> : (
+            <View style={styles.addr}><Text style={styles.addrText}>Base and BNB wallet  pull down to load</Text></View>
+          )}
         </View>
         {sum > 0 ? (
           <View style={{ marginTop: 20 }}>
@@ -121,6 +110,8 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         ) : null}
       </LinearGradient>
 
+      {tokens.length ? (
+        <>
       <View style={styles.head}>
         <Text style={[styles.heading, serif]}>Tokens in your wallet</Text>
         <Text style={styles.count}>{tokens.length} {tokens.length === 1 ? 'token' : 'tokens'}</Text>
@@ -173,21 +164,30 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
           </Pressable>
         );
       })}
+        </>
+      ) : (
+      <View style={styles.emptyWrap}>
+        <View style={styles.emptyIcon}><Ionicons name="wallet-outline" size={32} color={GOLD} /></View>
+        <Text style={[styles.emptyTitle, serif]}>Your token wallet is empty</Text>
+        <Text style={styles.empty}>Every token you buy in Dex is kept here, in your own wallets, with your profit or loss on each one.</Text>
+        <Pressable onPress={onMarket} style={styles.cta}><Feather name="bar-chart-2" size={16} color="#fff" /><Text style={styles.ctaText}>Explore the market</Text></Pressable>
+      </View>
+      )}
     </ScrollView>
   );
 }
 
 const getStyles = (colors) => StyleSheet.create({
-  hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 28, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(232,217,176,0.22)' },
+  hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 4, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: GOLD },
   rings: { position: 'absolute', top: 0, right: 0 },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  walletBadge: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(232,217,176,0.45)', backgroundColor: 'rgba(255,255,255,0.07)', alignItems: 'center', justifyContent: 'center' },
-  heroTitle: { color: '#fff', fontSize: 17, fontWeight: '900' },
+  walletBadge: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { color: '#fff', fontSize: 19, fontWeight: '800' },
   heroSmall: { color: 'rgba(255,255,255,0.65)', fontSize: 12, marginTop: 2 },
-  addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.28)' },
+  addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
   addrText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700' },
   heroLabel: { color: GOLD, fontSize: 13 },
-  heroValue: { color: '#fff', fontSize: 44, marginTop: 6 },
+  heroValue: { color: '#fff', fontSize: 52, marginTop: 6, letterSpacing: -0.5 },
   pnlLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 10 },
   pnlPill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
   pnlText: { fontSize: 14, fontWeight: '900' },
@@ -201,10 +201,10 @@ const getStyles = (colors) => StyleSheet.create({
   heading: { color: colors.textPrimary, fontSize: 21 },
   count: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
   sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
-  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 4, borderWidth: 1, borderColor: colors.border },
   sortOn: { backgroundColor: colors.violet, borderColor: colors.violet },
   sortText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 4, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
   symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   symbol: { color: colors.textPrimary, fontSize: 17, fontWeight: '900', flexShrink: 1 },
@@ -217,10 +217,10 @@ const getStyles = (colors) => StyleSheet.create({
   badgeText: { fontSize: 13, fontWeight: '900' },
   more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   moreText: { color: colors.violet, fontSize: 12, fontWeight: '800' },
-  emptyWrap: { alignItems: 'center', paddingTop: 56, paddingHorizontal: 36 },
-  emptyIcon: { width: 84, height: 84, borderRadius: 42, borderWidth: 1, borderColor: colors.violet, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { color: colors.textPrimary, fontSize: 24, marginTop: 18 },
+  emptyWrap: { alignItems: 'center', paddingTop: 40, paddingHorizontal: 36, paddingBottom: 40 },
+  emptyIcon: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  emptyTitle: { color: colors.textPrimary, fontSize: 26, marginTop: 18, textAlign: 'center' },
   empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 10, lineHeight: 20 },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, height: 46, paddingHorizontal: 24, borderRadius: 23, backgroundColor: colors.violet },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, height: 50, paddingHorizontal: 26, borderRadius: 6, backgroundColor: colors.violet },
   ctaText: { color: '#fff', fontSize: 14, fontWeight: '800' },
 });

@@ -167,8 +167,16 @@ export default function DexScreen({ navigation }) {
             <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           ) : null}
           <View>
-            <Text style={[styles.title, serif]}>UB3 Exchange</Text>
-            <View style={styles.titleRule} />
+            <View style={styles.wordmark}>
+              <Text style={[styles.wmUb, serif]}>UB3</Text>
+              <View style={styles.wmBar} />
+              <Text style={[styles.wmEx, serif]}>Exchange</Text>
+            </View>
+            <View style={styles.ornament}>
+              <View style={[styles.orLine, { width: 30 }]} />
+              <View style={styles.orGem} />
+              <View style={[styles.orLine, { width: 110, opacity: 0.45 }]} />
+            </View>
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallet' : commMode ? 'Follow traders and copy their ideas' : SUBTITLE[chain]}</Text>
           </View>
         </View>
@@ -253,7 +261,13 @@ const getStyles = (colors) => StyleSheet.create({
   hero: { paddingHorizontal: 20, paddingBottom: 0, overflow: 'hidden' },
   ruleThick: { height: 2, backgroundColor: GOLD, marginTop: 14, marginHorizontal: -20, opacity: 0.9 },
   ruleThin: { height: StyleSheet.hairlineWidth * 2, backgroundColor: GOLD, marginTop: 3, marginHorizontal: -20, opacity: 0.55 },
-  titleRule: { width: 36, height: 2, backgroundColor: GOLD, marginTop: 8 },
+  wordmark: { flexDirection: 'row', alignItems: 'center' },
+  wmUb: { color: GOLD, fontSize: 38, fontWeight: '800', letterSpacing: 2 },
+  wmBar: { width: 1.5, height: 30, backgroundColor: GOLD, opacity: 0.7, marginHorizontal: 12, transform: [{ rotate: '14deg' }] },
+  wmEx: { color: '#fff', fontSize: 29, fontStyle: 'italic', letterSpacing: 0.4 },
+  ornament: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  orLine: { height: 1, backgroundColor: GOLD },
+  orGem: { width: 7, height: 7, backgroundColor: GOLD, transform: [{ rotate: '45deg' }], marginHorizontal: 8 },
   bell: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   trackBadge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
@@ -264,7 +278,7 @@ const getStyles = (colors) => StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 32, letterSpacing: 0.3 },
-  subtitle: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 2 },
+  subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 8, letterSpacing: 0.3 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 46, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: 'rgba(232,217,176,0.5)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
   chains: { flexDirection: 'row', gap: 22, marginTop: 6 },
