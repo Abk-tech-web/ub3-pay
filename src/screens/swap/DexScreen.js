@@ -203,7 +203,7 @@ export default function DexScreen({ navigation }) {
       {loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC' : 'Trade with USDT or USDC'}</Text>
       </View>
 
 <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
@@ -211,7 +211,7 @@ export default function DexScreen({ navigation }) {
           ListHeaderComponent={<>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : 'Browse only. Trading is coming soon'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC' : 'Trade with USDT or USDC'}</Text>
       </View>
 
 </>}

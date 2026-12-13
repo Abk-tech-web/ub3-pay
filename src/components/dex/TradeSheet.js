@@ -29,7 +29,7 @@ const MESSAGES = {
   quote_expired: 'The price moved. Check the new quote and confirm again.',
   swap_pending_support: 'Your trade is being checked. Look at your balance before trying again.',
 };
-const message = (c) => MESSAGES[c] || 'The trade did not go through. Please try again.';
+const message = (c, gas) => (gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || 'The trade did not go through. Please try again.');
 
 // Thin bar that drains while the quote is valid.
 function QuoteTimer({ expiresAt, color, track }) {
@@ -48,12 +48,14 @@ function QuoteTimer({ expiresAt, color, track }) {
   );
 }
 
-export default function TradeSheet({ visible, side, token, holding, pay, onClose, onDone }) {
+export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, onClose, onDone }) {
   const p = usePalette();
   const c = p.colors;
   const styles = getStyles(p);
   const insets = useSafeAreaInsets();
-  const [paySym, setPaySym] = useState('SOL');
+  const PAYS = chain === 'solana' ? PAY : (payOptions && payOptions.length ? payOptions : ['USDC']);
+  const gasName = chain === 'solana' ? null : gasSymbol || (chain === 'base' ? 'ETH' : 'BNB');
+  const [paySym, setPaySym] = useState(PAYS[0]);
   const [amount, setAmount] = useState('');
   const [sellAll, setSellAll] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -86,6 +88,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
     setAmount('');
     setSellAll(false);
     setReceipt(null);
+    setPaySym((s) => (PAYS.indexOf(s) >= 0 ? s : PAYS[0]));
   }, [visible, side]);
 
   // Quote as the person types.
@@ -94,9 +97,9 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
     const id = ++seq.current;
     setLoading(true);
     const t = setTimeout(() => {
-      quoteDex({ mint: token.mint, side, quoteSymbol: paySym, amount: sellAll ? 'max' : amount, acceptRisk: accepted })
+      quoteDex({ chain, mint: token.mint, side, quoteSymbol: paySym, amount: sellAll ? 'max' : amount, acceptRisk: accepted })
         .then((q) => { if (id === seq.current) { setQuote(q); setError(''); setLoading(false); } })
-        .catch((e) => { if (id === seq.current) { setQuote(null); setError(message(e.code)); setLoading(false); } });
+        .catch((e) => { if (id === seq.current) { setQuote(null); setError(message(e.code, gasName)); setLoading(false); } });
     }, round ? 0 : 600);
     return () => clearTimeout(t);
   }, [visible, amount, paySym, side, accepted, round, busyElsewhere]);
@@ -158,7 +161,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
       clear();
       if (code === 'quote_expired') setRound((r) => r + 1);
       else setAmount('');
-      setError(message(code));
+      setError(message(code, gasName));
     }
   };
 
@@ -192,8 +195,8 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
         <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
         {receipt.txHash ? (
-          <Pressable onPress={() => Linking.openURL('https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>
-            <Text style={styles.link}>View on Solscan</Text>
+          <Pressable onPress={() => Linking.openURL(receipt.explorer || 'https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>
+            <Text style={styles.link}>{chain === 'solana' ? 'View on Solscan' : chain === 'base' ? 'View on Basescan' : 'View on BscScan'}</Text>
           </Pressable>
         ) : null}
         <Pressable onPress={onClose} style={[styles.button, { alignSelf: 'stretch', backgroundColor: c.violet }]}>
@@ -235,7 +238,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, onClose
         <View style={styles.payRow}>
           <Text style={styles.dim}>{buying ? 'Pay with' : 'Receive in'}</Text>
           <View style={styles.segment}>
-            {PAY.map((s) => (
+            {PAYS.map((s) => (
               <Pressable key={s} onPress={() => { clear(); setPaySym(s); if (buying) { setAmount(''); setSellAll(false); } }} style={[styles.segItem, paySym === s && { backgroundColor: c.violet }]}>
                 <Text style={[styles.segText, paySym === s && { color: '#fff' }]}>{s}</Text>
               </Pressable>

@@ -14,7 +14,7 @@ import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
-import { getToken, getPnl, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
+import { getToken, getEvmToken, getPnl, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
 
 const FRAMES = [['1H', 'past hour'], ['1D', 'past day'], ['1W', 'past week'], ['1M', 'past month']];
 
@@ -31,6 +31,7 @@ export default function DexTokenScreen({ route, navigation }) {
   const [token, setToken] = useState(route.params.token || null);
   const [holding, setHolding] = useState(0);
   const [pay, setPay] = useState({});
+  const [extra, setExtra] = useState({});
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [tf, setTf] = useState('1D');
@@ -46,12 +47,13 @@ export default function DexTokenScreen({ route, navigation }) {
 
   const load = useCallback(() => {
     setFailed(false);
-    return getToken(mint)
-      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setLoaded(true); })
+    const req = evm ? getEvmToken(chain, mint) : getToken(mint);
+    return req
+      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol }); setLoaded(true); })
       .catch(() => setFailed(true));
-  }, [mint]);
+  }, [mint, chain]);
 
-  useEffect(() => { if (!evm) load(); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     if (evm || !loaded) return;
@@ -218,13 +220,6 @@ export default function DexTokenScreen({ route, navigation }) {
         ) : null}
       </ScrollView>
 
-      {evm ? (
-        <View style={styles.bar}>
-          <View style={[styles.action, { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border }]}>
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>{'Trading on ' + chainName + ' is coming soon'}</Text>
-          </View>
-        </View>
-      ) : (
       <View style={styles.bar}>
         <Pressable disabled={!loaded} onPress={() => trade('buy')} style={[styles.action, { backgroundColor: UP }, !loaded && { opacity: 0.45 }]}>
           <Text style={styles.actionText}>Buy</Text>
@@ -233,7 +228,6 @@ export default function DexTokenScreen({ route, navigation }) {
           <Text style={styles.actionText}>Sell</Text>
         </Pressable>
       </View>
-      )}
 
       <Modal visible={pnlOpen} transparent animationType="slide" onRequestClose={() => setPnlOpen(false)}>
         <View style={styles.pnlOverlay}>
@@ -245,7 +239,7 @@ export default function DexTokenScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {token && loaded && !evm ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} onClose={() => setSheet(false)} onDone={done} /> : null}
+      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
 }
