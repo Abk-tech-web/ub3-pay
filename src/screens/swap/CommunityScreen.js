@@ -160,10 +160,10 @@ export default function CommunityScreen({ navigation, route }) {
           {!trades.length ? <Text style={styles.empty}>No trades to show yet.</Text> : trades.map((t, i) => {
             const sell = t.side === 'sell';
             return (
-              <Pressable key={i} onPress={() => navigation.navigate('DexToken', { mint: t.mint, token: { mint: t.mint, symbol: t.symbol, icon: t.icon, chain: 'solana' }, chain: 'solana' })} style={styles.trade}>
+              <Pressable key={i} onPress={() => navigation.navigate('DexToken', { mint: t.mint, token: { mint: t.mint, symbol: t.symbol, icon: t.icon, chain: t.chain || 'solana' }, chain: t.chain || 'solana' })} style={styles.trade}>
                 <Coin token={{ symbol: t.symbol, icon: t.icon }} size={40} />
                 <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={styles.tradeName}>{sell ? 'Sold' : 'Bought'} {t.symbol}</Text>
+                  <Text style={styles.tradeName}>{sell ? 'Sold' : 'Bought'} {t.symbol}{t.chain && t.chain !== 'solana' ? (t.chain === 'base' ? ' on Base' : ' on BNB') : ''}</Text>
                   <Text style={styles.sub}>{ago(t.at)}</Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>

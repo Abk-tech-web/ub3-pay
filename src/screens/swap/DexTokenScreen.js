@@ -14,7 +14,7 @@ import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
-import { getToken, getEvmToken, getPnl, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
+import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, formatPrice, formatCompact } from '../../services/dexService';
 
 const FRAMES = [['1H', 'past hour'], ['1D', 'past day'], ['1W', 'past week'], ['1M', 'past month']];
 
@@ -56,9 +56,9 @@ export default function DexTokenScreen({ route, navigation }) {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    if (evm || !loaded) return;
+    if (!loaded) return;
     setPnlErr(false);
-    getPnl(mint).then(setPnl).catch(() => { setPnl(null); setPnlErr(true); });
+    (evm ? getPnlEvm(chain, mint) : getPnl(mint)).then(setPnl).catch(() => { setPnl(null); setPnlErr(true); });
   }, [mint, loaded, holding]);
 
   useEffect(() => {
@@ -195,10 +195,18 @@ export default function DexTokenScreen({ route, navigation }) {
         {evm ? (
           <View style={styles.section}>
             <Text style={[styles.heading, serif]}>Safety check</Text>
-            <View style={styles.check}>
-              <Feather name="info" size={16} color={colors.textSecondary} />
-              <Text style={styles.checkText}>Safety checks are not ready for tokens on {chainName} yet. Treat every token here as risky.</Text>
-            </View>
+            {token && token.checks && token.checks.length ? token.checks.map((c, i) => (
+              <View key={i} style={styles.check}>
+                <Feather name={c.level === 'danger' ? 'x-octagon' : c.level === 'warn' ? 'alert-triangle' : c.level === 'good' ? 'shield' : 'info'} size={16} color={c.level === 'danger' ? DOWN : c.level === 'warn' ? colors.warning : c.level === 'good' ? UP : colors.textSecondary} />
+                <Text style={[styles.checkText, c.level === 'danger' && { color: DOWN, fontWeight: '800' }]}>{c.text}</Text>
+              </View>
+            )) : (
+              <View style={styles.check}>
+                <Feather name="info" size={16} color={colors.textSecondary} />
+                <Text style={styles.checkText}>Checking this token on {chainName}. Treat it as risky until the scan finishes.</Text>
+              </View>
+            )}
+            <Text style={[styles.checkText, { marginTop: 8, opacity: 0.75 }]}>Scans catch many scams but not all. Prices can still fall sharply.</Text>
           </View>
         ) : null}
 
@@ -220,6 +228,13 @@ export default function DexTokenScreen({ route, navigation }) {
         ) : null}
       </ScrollView>
 
+      {token && token.blocked ? (
+        <View style={styles.bar}>
+          <View style={[styles.action, { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: DOWN }]}>
+            <Text style={[styles.actionText, { color: DOWN }]}>Trading blocked: failed safety check</Text>
+          </View>
+        </View>
+      ) : (
       <View style={styles.bar}>
         <Pressable disabled={!loaded} onPress={() => trade('buy')} style={[styles.action, { backgroundColor: UP }, !loaded && { opacity: 0.45 }]}>
           <Text style={styles.actionText}>Buy</Text>
@@ -228,6 +243,7 @@ export default function DexTokenScreen({ route, navigation }) {
           <Text style={styles.actionText}>Sell</Text>
         </Pressable>
       </View>
+      )}
 
       <Modal visible={pnlOpen} transparent animationType="slide" onRequestClose={() => setPnlOpen(false)}>
         <View style={styles.pnlOverlay}>

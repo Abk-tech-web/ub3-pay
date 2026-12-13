@@ -36,6 +36,7 @@ export default function DexScreen({ navigation }) {
   const [reload, setReload] = useState(0);
   const [total, setTotal] = useState(null);
   const [address, setAddress] = useState('');
+  const [evmAddress, setEvmAddress] = useState('');
   const [unread, setUnread] = useState(0);
   const q = query.trim();
   const mineMode = mode === 'mine';
@@ -66,7 +67,7 @@ export default function DexScreen({ navigation }) {
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
       (remote ? searchTokens(q) : mineMode ? getPortfolio() : getMarket(chain, tab))
-        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); } })
+        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
@@ -205,6 +206,7 @@ export default function DexScreen({ navigation }) {
             tokens={tokens}
             total={total}
             address={address}
+            evmAddress={evmAddress}
             error={error}
             refreshing={refreshing}
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}

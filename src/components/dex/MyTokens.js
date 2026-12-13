@@ -18,7 +18,7 @@ const signed = (n) => {
 };
 const pctText = (n) => (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%';
 
-function AddressChip({ address, styles, colors }) {
+function AddressChip({ address, label = 'Solana wallet', styles, colors }) {
   const [done, setDone] = useState(false);
   if (!address) return null;
   const short = address.slice(0, 5) + '...' + address.slice(-5);
@@ -27,13 +27,13 @@ function AddressChip({ address, styles, colors }) {
   };
   return (
     <Pressable onPress={copy} style={styles.addr}>
-      <Text style={styles.addrText}>Solana wallet  {short}</Text>
+      <Text style={styles.addrText}>{label}  {short}</Text>
       <Feather name={done ? 'check' : 'copy'} size={13} color={done ? '#34D399' : GOLD} />
     </Pressable>
   );
 }
 
-export default function MyTokens({ tokens, total, address, error, refreshing, onRefresh, onOpen, onMarket, header }) {
+export default function MyTokens({ tokens, total, address, evmAddress, error, refreshing, onRefresh, onOpen, onMarket, header }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [sort, setSort] = useState('value');
@@ -100,7 +100,10 @@ export default function MyTokens({ tokens, total, address, error, refreshing, on
           </View>
         ) : <Text style={styles.heroNote}>Buy a token here to see your profit and loss</Text>}
 
-        <View style={{ marginTop: 14, alignSelf: 'flex-start' }}><AddressChip address={address} styles={styles} colors={colors} /></View>
+        <View style={{ marginTop: 14, alignSelf: 'flex-start', gap: 8 }}>
+          <AddressChip address={address} styles={styles} colors={colors} />
+          {evmAddress ? <AddressChip address={evmAddress} label="Base and BNB wallet" styles={styles} colors={colors} /> : null}
+        </View>
         {sum > 0 ? (
           <View style={{ marginTop: 20 }}>
             <View style={styles.bar}>
@@ -145,6 +148,7 @@ export default function MyTokens({ tokens, total, address, error, refreshing, on
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.symbolRow}>
                   <Text style={styles.symbol} numberOfLines={1}>{t.symbol}</Text>
+                  {t.chain && t.chain !== 'solana' ? <Text style={styles.sub}>{t.chain === 'base' ? 'Base' : 'BNB'}</Text> : null}
                   {t.verified === true ? <Feather name="check-circle" size={13} color={colors.violet} /> : null}
                   {t.verified === false ? <Feather name="alert-triangle" size={13} color={colors.warning} /> : null}
                 </View>

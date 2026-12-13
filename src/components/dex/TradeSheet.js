@@ -27,6 +27,7 @@ const MESSAGES = {
   balance_unavailable: 'Could not read your balance. Try again.',
   invalid_amount: 'Enter a valid amount.',
   quote_expired: 'The price moved. Check the new quote and confirm again.',
+  unsafe_token: 'This token failed our safety check, so trading it is blocked.',
   swap_pending_support: 'Your trade is being checked. Look at your balance before trying again.',
 };
 const message = (c, gas) => (gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || 'The trade did not go through. Please try again.');
