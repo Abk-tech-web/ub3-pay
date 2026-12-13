@@ -94,7 +94,7 @@ export default function DexScreen({ navigation }) {
         <View style={styles.names}>
           <View style={styles.symbolRow}>
             <Text style={styles.symbol} numberOfLines={1}>{item.symbol}</Text>
-            {item.verified === true ? <Feather name="check-circle" size={12} color={colors.violet} /> : null}
+            {item.verified === true ? <Feather name="check-circle" size={12} color={GOLD} /> : null}
             {item.verified === false ? <Feather name="alert-triangle" size={12} color={colors.warning} /> : null}
           </View>
           <Text style={styles.sub} numberOfLines={1}>
@@ -104,9 +104,7 @@ export default function DexScreen({ navigation }) {
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={[styles.price, serif]}>{mine ? usd(item.valueUsd) : formatPrice(item.usdPrice)}</Text>
           {shownPct == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>{mine ? 'No buy record' : '-'}</Text> : (
-            <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
-              <Text style={[styles.change, { color: up ? UP : DOWN }]}>{pct(shownPct)}</Text>
-            </View>
+            <Text style={[styles.change, { color: up ? UP : DOWN, marginTop: 4 }]}>{(up ? '\u25B2 ' : '\u25BC ') + pct(Math.abs(shownPct)).replace(/^[+-]/, '')}</Text>
           )}
         </View>
       </Pressable>
@@ -119,16 +117,14 @@ export default function DexScreen({ navigation }) {
   const top = (
     <>
       <View style={styles.modeWrap}>
-        {MODES.map(([k, label, caption, icon]) => {
+        {MODES.map(([k, label, caption, icon], i) => {
           const on = mode === k;
           return (
-            <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={[styles.tile, on && styles.tileOn]}>
-              {on ? <LinearGradient colors={['#6D3FE0', '#4B1FB0']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}
-              <View style={[styles.tileIcon, on && styles.tileIconOn]}>
-                {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? GOLD : colors.violet} /> : <Feather name={icon} size={19} color={on ? GOLD : colors.violet} />}
-              </View>
-              <Text style={[styles.tileLabel, on && { color: '#fff' }]} numberOfLines={1}>{label}</Text>
-              <Text style={[styles.tileCaption, on && { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>{caption}</Text>
+            <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={[styles.tile, i > 0 && styles.tileDiv]}>
+              <View style={[styles.tileRule, on && { backgroundColor: GOLD }]} />
+              {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? GOLD : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? GOLD : colors.textSecondary} />}
+              <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
+              <Text style={[styles.tileCaption, on && { color: GOLD }]} numberOfLines={1}>{caption}</Text>
             </Pressable>
           );
         })}
@@ -140,7 +136,7 @@ export default function DexScreen({ navigation }) {
           {unread ? <View style={styles.trackBadge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
-          <Text style={styles.trackTitle}>Wallet tracker</Text>
+          <Text style={[styles.trackTitle, serif]}>Wallet tracker</Text>
           <Text style={styles.trackSub} numberOfLines={2}>{unread ? unread + ' new alert' + (unread > 1 ? 's' : '') + '. Tap to see what your tracked wallets did.' : 'Follow any wallet on Solana, Base or BNB. Get an alert when it buys, sells or sends.'}</Text>
         </View>
         <Feather name="chevron-right" size={20} color={colors.textSecondary} />
@@ -151,8 +147,8 @@ export default function DexScreen({ navigation }) {
           {TABS.map(([k, label, icon, tone]) => {
             const on = tab === k;
             return (
-              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { borderColor: tone, backgroundColor: tone + '22' }]}>
-                <Feather name={icon} size={15} color={on ? tone : colors.textSecondary} />
+              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { borderBottomColor: GOLD }]}>
+                <Feather name={icon} size={14} color={on ? GOLD : colors.textSecondary} />
                 <Text style={[styles.subTabText, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               </Pressable>
             );
@@ -172,6 +168,7 @@ export default function DexScreen({ navigation }) {
           ) : null}
           <View>
             <Text style={[styles.title, serif]}>UB3 Exchange</Text>
+            <View style={styles.titleRule} />
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallet' : commMode ? 'Follow traders and copy their ideas' : SUBTITLE[chain]}</Text>
           </View>
         </View>
@@ -191,11 +188,13 @@ export default function DexScreen({ navigation }) {
         <View style={styles.chains}>
           {CHAINS.map(([k, label]) => (
             <Pressable key={k} onPress={() => { setChain(k); setQuery(''); setMode('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
-              <ChainIcon chain={k} label={label} size={20} />
-              <Text style={[styles.chainText, chain === k && { color: '#1B1033' }]}>{label}</Text>
+              <ChainIcon chain={k} label={label} size={18} />
+              <Text style={[styles.chainText, chain === k && { color: '#fff' }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
+        <View style={styles.ruleThick} />
+        <View style={styles.ruleThin} />
       </LinearGradient>
 
       {commMode ? (
@@ -251,47 +250,52 @@ export default function DexScreen({ navigation }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { paddingHorizontal: 20, paddingBottom: 18, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  hero: { paddingHorizontal: 20, paddingBottom: 0, overflow: 'hidden' },
+  ruleThick: { height: 2, backgroundColor: GOLD, marginTop: 14, marginHorizontal: -20, opacity: 0.9 },
+  ruleThin: { height: StyleSheet.hairlineWidth * 2, backgroundColor: GOLD, marginTop: 3, marginHorizontal: -20, opacity: 0.55 },
+  titleRule: { width: 36, height: 2, backgroundColor: GOLD, marginTop: 8 },
   bell: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   trackBadge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
-  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 12, padding: 14, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  trackIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(139,92,246,0.18)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.45)', alignItems: 'center', justifyContent: 'center' },
-  trackTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '900' },
+  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 14, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: GOLD },
+  trackIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  trackTitle: { color: colors.textPrimary, fontSize: 16 },
   trackSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 17 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
-  title: { color: '#fff', fontSize: 27 },
+  title: { color: '#fff', fontSize: 32, letterSpacing: 0.3 },
   subtitle: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 2 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, height: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.28)' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 46, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: 'rgba(232,217,176,0.5)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
-  chains: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  chain: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 16, paddingVertical: 7, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
-  chainOn: { backgroundColor: GOLD, borderColor: GOLD },
-  chainText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '800' },
-  modeWrap: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 18 },
-  tile: { flex: 1, alignItems: 'center', paddingVertical: 14, paddingHorizontal: 4, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  tileOn: { borderColor: GOLD, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  chains: { flexDirection: 'row', gap: 22, marginTop: 6 },
+  chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  chainOn: { borderBottomColor: GOLD },
+  chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
+  modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, borderWidth: 1, borderColor: colors.border, borderRadius: 4, backgroundColor: colors.bgCard, overflow: 'hidden' },
+  tile: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: 14, paddingHorizontal: 4 },
+  tileDiv: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
+  tileRule: { alignSelf: 'stretch', height: 2, backgroundColor: 'transparent', marginBottom: 14 },
+  tileOn: {},
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)' },
-  tileLabel: { color: colors.textPrimary, fontSize: 13, fontWeight: '900', marginTop: 8 },
-  tileCaption: { color: colors.textSecondary, fontSize: 10.5, marginTop: 2 },
-  tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 8 },
-  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 21, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgCard },
+  tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 8 },
+  tileCaption: { color: colors.textSecondary, fontSize: 10.5, marginTop: 3, opacity: 0.85 },
+  tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 8 },
+  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderBottomWidth: 2, borderBottomColor: colors.border },
   subTabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   total: { marginHorizontal: 20, marginTop: 14, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
   totalValue: { color: colors.textPrimary, fontSize: 30, marginTop: 4 },
   listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
-  heading: { color: colors.textPrimary, fontSize: 19 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 13 },
-  rank: { width: 26, color: colors.textSecondary, fontSize: 13 },
+  heading: { color: colors.textPrimary, fontSize: 24 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15 },
+  rank: { width: 28, color: GOLD, fontSize: 15 },
   names: { flex: 1, marginLeft: 12, marginRight: 8 },
   symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   symbol: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', flexShrink: 1 },
   sub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-  price: { color: colors.textPrimary, fontSize: 16 },
+  price: { color: colors.textPrimary, fontSize: 17 },
   badge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, marginTop: 4 },
   change: { fontSize: 12, fontWeight: '800' },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 20, marginRight: 20 },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 20, marginRight: 20, opacity: 0.8 },
   empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 48, paddingHorizontal: 40, lineHeight: 20 },
 });

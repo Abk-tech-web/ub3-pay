@@ -100,7 +100,8 @@ export default function DexTokenScreen({ route, navigation }) {
 
   const stat = (label, value) => (
     <View style={styles.stat}>
-      <Text style={styles.dim}>{label}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
+      <View style={styles.leader} />
       <Text style={[styles.statValue, serif]}>{value}</Text>
     </View>
   );
@@ -136,6 +137,8 @@ export default function DexTokenScreen({ route, navigation }) {
               </>
             )}
           </View>
+          <View style={styles.ruleThick} />
+          <View style={styles.ruleThin} />
         </LinearGradient>
 
         <View style={styles.chartArea}>
@@ -273,42 +276,46 @@ export default function DexTokenScreen({ route, navigation }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
+  hero: { paddingHorizontal: 20, paddingBottom: 0, overflow: 'hidden' },
+  ruleThick: { height: 2, backgroundColor: GOLD, marginTop: 22, marginHorizontal: -20, opacity: 0.9 },
+  ruleThin: { height: StyleSheet.hairlineWidth * 2, backgroundColor: GOLD, marginTop: 3, marginHorizontal: -20, opacity: 0.55 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   symbol: { color: '#fff', fontSize: 21 },
   name: { color: 'rgba(255,255,255,0.68)', fontSize: 12 },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.09)' },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: GOLD },
   copyText: { color: GOLD, fontSize: 11, fontWeight: '700' },
-  price: { color: '#fff', fontSize: 44, marginTop: 24 },
+  price: { color: '#fff', fontSize: 50, marginTop: 24, letterSpacing: -0.5 },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   change: { fontSize: 14, fontWeight: '800' },
   chartArea: { paddingHorizontal: 16, paddingTop: 12 },
   chartEmpty: { height: 210, alignItems: 'center', justifyContent: 'center' },
-  frames: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  frame: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 16 },
-  frameOn: { backgroundColor: colors.violet },
+  frames: { flexDirection: 'row', marginTop: 8 },
+  frame: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  frameOn: { borderBottomColor: GOLD },
   frameText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   credit: { color: colors.textSecondary, fontSize: 10, textAlign: 'right', marginTop: 6 },
   dim: { color: colors.textSecondary, fontSize: 12 },
-  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
+  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 4, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: GOLD },
   holdingTop: { flexDirection: 'row', alignItems: 'center' },
   pnlRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pnlValue: { fontSize: 16, fontWeight: '900', marginTop: 3 },
-  pnlButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.violet, paddingHorizontal: 14, height: 36, borderRadius: 18 },
+  pnlButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.violet, paddingHorizontal: 14, height: 36, borderRadius: 4 },
   pnlButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   pnlOverlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.7)', justifyContent: 'flex-end' },
-  pnlSheet: { backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 20, paddingBottom: 30 },
+  pnlSheet: { backgroundColor: colors.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20, paddingBottom: 30 },
   holdingAmount: { color: colors.textPrimary, fontSize: 19, marginTop: 4 },
   holdingValue: { color: colors.textPrimary, fontSize: 17 },
   section: { paddingHorizontal: 20, marginTop: 24 },
-  heading: { color: colors.textPrimary, fontSize: 19, marginBottom: 8 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap' },
-  stat: { width: '50%', paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  statValue: { color: colors.textPrimary, fontSize: 19, marginTop: 4 },
+  heading: { color: colors.textPrimary, fontSize: 22, marginBottom: 6 },
+  stats: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GOLD },
+  stat: { flexDirection: 'row', alignItems: 'baseline', paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  statLabel: { color: colors.textSecondary, fontSize: 13 },
+  leader: { flex: 1, marginHorizontal: 8, height: 1, borderBottomWidth: 1, borderStyle: 'dotted', borderBottomColor: colors.border },
+  statValue: { color: colors.textPrimary, fontSize: 18 },
   check: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 9 },
   checkText: { flex: 1, color: colors.textPrimary, fontSize: 13, lineHeight: 19 },
   bar: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.bg },
-  action: { flex: 1, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  actionText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  action: { flex: 1, height: 54, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  actionText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.4 },
 });

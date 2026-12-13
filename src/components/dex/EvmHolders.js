@@ -60,12 +60,12 @@ export default function EvmHolders({ chain, addr, symbol, price }) {
 
 const styles = (colors) => StyleSheet.create({
   section: { paddingHorizontal: 20, marginTop: 24 },
-  heading: { color: colors.textPrimary, fontSize: 19, marginBottom: 8 },
+  heading: { color: colors.textPrimary, fontSize: 22, marginBottom: 8 },
   summary: { marginBottom: 10 },
   big: { color: colors.textPrimary, fontSize: 26, fontWeight: '800' },
   muted: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  rank: { width: 24, color: colors.textSecondary, fontWeight: '700' },
+  rank: { width: 24, color: '#E8D9B0', fontWeight: '700' },
   addr: { color: colors.textPrimary, fontWeight: '700', fontSize: 14 },
   pct: { color: colors.textPrimary, fontWeight: '800', fontSize: 14 },
 });
