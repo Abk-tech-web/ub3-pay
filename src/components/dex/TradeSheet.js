@@ -61,6 +61,40 @@ function QuoteTimer({ expiresAt, color, track }) {
   );
 }
 
+// Card whose border glows gold when it is the field being typed into.
+function Card({ p, active, children, style }) {
+  const a = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => { Animated.timing(a, { toValue: active ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [active]);
+  const borderColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyEdge, '#E8D9B0'] });
+  const backgroundColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyFill, 'rgba(232,217,176,0.08)'] });
+  return <Animated.View style={[{ borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 10 }, { borderColor, backgroundColor }, style]}>{children}</Animated.View>;
+}
+
+// Blinking cursor shown on the field that is being typed into.
+function Caret({ color }) {
+  const o = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const l = Animated.loop(Animated.sequence([Animated.timing(o, { toValue: 0, duration: 480, useNativeDriver: true }), Animated.timing(o, { toValue: 1, duration: 480, useNativeDriver: true })]));
+    l.start();
+    return () => l.stop();
+  }, []);
+  return <Animated.View style={{ width: 2, height: 30, marginLeft: 3, backgroundColor: color, opacity: o, borderRadius: 1 }} />;
+}
+
+// Content slides up and fades in when the key changes (tab switch, new screen).
+function Rise({ k, children }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [k]);
+  return <Animated.View style={{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>{children}</Animated.View>;
+}
+
+// Seal that pops in with a little spring.
+function Pop({ children }) {
+  const v = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => { Animated.spring(v, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ transform: [{ scale: v }], opacity: v.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1] }) }}>{children}</Animated.View>;
+}
+
 export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, minGas, minUsd, preset, onClose, onDone, onOrder }) {
   const p = usePalette();
   const c = p.colors;
@@ -187,6 +221,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const quick = (usd) => { Vibration.vibrate(8); clear(); setSellAll(false); setAmount(''); setPaySym(payFor(usd)); setUsdAmt(usd); setRound(1); };
   const aim = (pctMove) => { Vibration.vibrate(8); if (price > 0) setLTarget(String(Number((price * (1 + pctMove / 100)).toPrecision(5)))); setField('target'); setError(''); };
 
+  // Dex trades go straight through. If the server is set to ask for a PIN, the PIN box opens as a fallback.
   const finish = async (fn) => {
     setPinErr('');
     setPinBusy(true);
@@ -195,7 +230,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       setPhase('idle');
       setPinBusy(false);
       const code = e.code || e.message;
-      if (PIN_CODES.indexOf(code) >= 0) { setPinErr(code); return; }
+      if (PIN_CODES.indexOf(code) >= 0) { setPinErr(code === 'PIN_REQUIRED' ? '' : code); setGate(true); return; }
       setGate(false);
       clear();
       if (code === 'quote_expired') setRound((r) => r + 1);
@@ -209,7 +244,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       const o = await createLimit({ chain, mint: token.mint, side, quoteSymbol: paySym, amount: lAll ? 'max' : lAmount, target, days, acceptRisk: accepted }, pin);
       setPhase('success');
       Vibration.vibrate([0, 70, 90, 70]);
-      await new Promise((res) => setTimeout(res, 500));
+      await new Promise((res) => setTimeout(res, 450));
       setPlaced(o);
       setPinBusy(false); setGate(false); setPhase('idle');
       if (onOrder) onOrder();
@@ -218,11 +253,12 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     const r = await executeDex(quote.quoteId, pin);
     setPhase('success');
     Vibration.vibrate([0, 70, 90, 70]);
-    await new Promise((res) => setTimeout(res, 500));
+    await new Promise((res) => setTimeout(res, 450));
     setReceipt(r); setQuote(null); setAmount(''); setUsdAmt(0);
     setPinBusy(false); setGate(false); setPhase('idle');
     onDone();
   });
+  const submit = () => onPin(undefined);
 
   const heading = (buying ? 'Buy ' : 'Sell ') + token.symbol;
   const ready = !!quote && !loading && !over;
@@ -244,7 +280,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const chips = (items, onPress, active) => (
     <View style={styles.chipRow}>
       {items.map(([k, l]) => (
-        <Pressable key={String(k)} onPress={() => onPress(k)} style={({ pressed }) => [styles.qchip, active === k && styles.qchipOn, pressed && { backgroundColor: p.keyEdge }]}>
+        <Pressable key={String(k)} onPress={() => onPress(k)} style={({ pressed }) => [styles.qchip, active === k && styles.qchipOn, pressed && { transform: [{ scale: 0.95 }], backgroundColor: p.keyEdge }]}>
           <Text style={[styles.qchipText, active === k && { color: GOLD }]}>{l}</Text>
         </Pressable>
       ))}
@@ -252,11 +288,11 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   );
 
   const keypad = (
-    <View style={{ marginTop: 6 }}>
+    <View style={{ marginTop: 10 }}>
       {KEYS.map((r) => (
         <View key={r.join('')} style={styles.keyRow}>
           {r.map((k) => (
-            <Pressable key={k} onPress={() => press(k)} style={({ pressed }) => [styles.key, pressed && { backgroundColor: p.keyEdge }]}>
+            <Pressable key={k} onPress={() => press(k)} style={({ pressed }) => [styles.key, pressed && { backgroundColor: p.keyEdge, transform: [{ scale: 0.94 }] }]}>
               {k === 'del' ? <Feather name="delete" size={21} color={p.text} /> : <Text style={[styles.keyText, serif]}>{k}</Text>}
             </Pressable>
           ))}
@@ -265,15 +301,23 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     </View>
   );
 
+  const cta = (enabled, onPress, text) => (
+    <Pressable disabled={!enabled} onPress={onPress} style={({ pressed }) => [{ marginTop: 10, opacity: enabled ? 1 : 0.4, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+      <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
+        <Text style={styles.buttonText}>{text}</Text>
+      </LinearGradient>
+    </Pressable>
+  );
+
   const head = (
     <View>
       <View style={styles.titleRow}>
-        <Coin token={token} size={34} ring={GOLD} />
+        <Coin token={token} size={38} ring={GOLD} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.title, serif]} numberOfLines={1}>{heading}</Text>
           <Text style={styles.dim} numberOfLines={1}>{(chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : 'BNB Chain') + '  ·  ' + formatPrice(token.usdPrice)}</Text>
         </View>
-        <Pressable onPress={onClose} hitSlop={12}><Feather name="x" size={22} color={p.sub} /></Pressable>
+        <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Feather name="x" size={18} color={p.sub} /></Pressable>
       </View>
       <View style={styles.tabs}>
         {[['market', 'Market'], ['limit', 'Limit order']].map(([k, l]) => (
@@ -300,12 +344,13 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   const payCoin = <TokenIcon symbol={paySym} size={28} />;
   const tokenCoin = <Coin token={token} size={28} />;
+  const chainName = chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : 'BNB Chain';
 
   let body;
   if (placed) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
-        <View style={styles.seal}><Feather name="clock" size={28} color={p.accent} /></View>
+        <Pop><View style={styles.seal}><Feather name="clock" size={28} color={p.accent} /></View></Pop>
         <Text style={[styles.received, serif]}>Order placed</Text>
         <Text style={[styles.dim, { textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 }]}>
           {(buying ? 'We will buy ' + token.symbol + ' with ' + (placed.amount) + ' ' + paySym + ' when the price falls to ' : 'We will sell ' + (placed.amount === 'max' ? 'all your ' : placed.amount + ' ') + token.symbol + ' when the price reaches ') + formatPrice(placed.target) + '.'}
@@ -332,7 +377,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   } else if (receipt) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
-        <View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View>
+        <Pop><View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View></Pop>
         <Text style={styles.dim}>You received</Text>
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
         <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
@@ -367,47 +412,55 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     body = (
       <View>
         {head}
-        {paySwitch}
-        <View style={styles.ledger}>
-          <Pressable onPress={() => setField('target')} style={[styles.field, targetOn && styles.fieldOn]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dim}>{buying ? 'Buy when the price falls to' : 'Sell when the price reaches'}</Text>
-              <Text style={[styles.fieldValue, serif, !lTarget && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lTarget ? '$' + lTarget : '$0.00'}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.dim}>Now {formatPrice(token.usdPrice)}</Text>
-              {dropPct != null ? <Text style={[styles.dim, { color: dropPct >= 0 ? UP : DOWN, fontWeight: '800' }]}>{(dropPct >= 0 ? '+' : '') + dropPct.toFixed(1) + '%'}</Text> : null}
-            </View>
-          </Pressable>
-          {chips(buying ? BUY_DROPS : SELL_RISES, aim, null)}
-          <View style={styles.hair} />
-          <Pressable onPress={() => setField('amount')} style={[styles.field, !targetOn && styles.fieldOn]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dim}>{buying ? 'You spend' : 'You sell'}</Text>
-              <Text style={[styles.fieldValue, serif, !(lAll || lAmount) && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lAll ? 'All ' + num(holding) : (lAmount || '0') + ' ' + unit}</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text>
-              {estimate ? <Text style={styles.dim}>{estimate}</Text> : null}
-            </View>
-          </Pressable>
-          {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
-        </View>
-        <View style={styles.chipRow}>
-          <Text style={[styles.dim, { alignSelf: 'center', marginRight: 6 }]}>Valid for</Text>
-          {DAYS.map(([d, l]) => (
-            <Pressable key={d} onPress={() => setDays(d)} style={[styles.qchip, days === d && styles.qchipOn]}><Text style={[styles.qchipText, days === d && { color: GOLD }]}>{l}</Text></Pressable>
-          ))}
-        </View>
-        <Text style={[styles.dim, { textAlign: 'center', minHeight: 36, paddingTop: 8, lineHeight: 17 }, error && { color: DOWN }]}>
-          {error || (limitOk ? 'Nothing is spent now. If the price is reached, we trade once at the best price then, and send you a notification.' : 'Your PIN approves one trade if the price is reached.')}
-        </Text>
-        {keypad}
-        <Pressable disabled={!limitOk} onPress={() => { setPinErr(''); setGate(true); }} style={{ marginTop: 8, opacity: limitOk ? 1 : 0.4 }}>
-          <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} style={styles.button}>
-            <Text style={styles.buttonText}>{limitText}</Text>
-          </LinearGradient>
-        </Pressable>
+        <Rise k="limit">
+          {paySwitch}
+          <Card p={p} active={targetOn}>
+            <Pressable onPress={() => setField('target')}>
+              <View style={styles.cardHead}>
+                <Text style={styles.dim}>{buying ? 'Buy when the price falls to' : 'Sell when the price reaches'}</Text>
+                <Text style={styles.dim}>{'Now ' + formatPrice(token.usdPrice)}</Text>
+              </View>
+              <View style={styles.valueRow}>
+                <Text style={[styles.fieldValue, serif, !lTarget && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lTarget ? '$' + lTarget : '$0.00'}</Text>
+                {targetOn ? <Caret color={GOLD} /> : null}
+                <View style={{ flex: 1 }} />
+                {dropPct != null ? (
+                  <View style={[styles.pill, { backgroundColor: dropPct >= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
+                    <Text style={{ color: dropPct >= 0 ? UP : DOWN, fontSize: 12.5, fontWeight: '900' }}>{(dropPct >= 0 ? '+' : '') + dropPct.toFixed(1) + '%'}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+            {chips(buying ? BUY_DROPS : SELL_RISES, aim, null)}
+          </Card>
+          <Card p={p} active={!targetOn}>
+            <Pressable onPress={() => setField('amount')}>
+              <View style={styles.cardHead}>
+                <Text style={styles.dim}>{buying ? 'You spend' : 'You sell'}</Text>
+                <Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text>
+              </View>
+              <View style={styles.valueRow}>
+                <Text style={[styles.fieldValue, serif, !(lAll || lAmount) && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lAll ? 'All ' + num(holding) : lAmount || '0'}</Text>
+                {!targetOn ? <Caret color={GOLD} /> : null}
+                <View style={{ flex: 1 }} />
+                <View style={styles.unitTag}>{buying ? payCoin : tokenCoin}<Text style={styles.coinText}>{unit}</Text></View>
+              </View>
+              {estimate ? <Text style={[styles.dim, { marginTop: 6 }]}>{estimate}</Text> : null}
+            </Pressable>
+            {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
+          </Card>
+          <View style={[styles.chipRow, { alignItems: 'center' }]}>
+            <Text style={[styles.dim, { marginRight: 4 }]}>Valid for</Text>
+            {DAYS.map(([d, l]) => (
+              <Pressable key={d} onPress={() => setDays(d)} style={[styles.qchip, days === d && styles.qchipOn]}><Text style={[styles.qchipText, days === d && { color: GOLD }]}>{l}</Text></Pressable>
+            ))}
+          </View>
+          <Text style={[styles.dim, { textAlign: 'center', minHeight: 34, paddingTop: 10, lineHeight: 17 }, error && { color: DOWN }]}>
+            {error || (limitOk ? 'Nothing is spent now. If the price is reached, we trade once at the best price then and notify you.' : 'Set a price and an amount. You can cancel the order any time.')}
+          </Text>
+          {keypad}
+          {cta(limitOk, submit, limitText)}
+        </Rise>
       </View>
     );
   } else {
@@ -418,34 +471,30 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     body = (
       <View>
         {head}
-        {paySwitch}
-        {buying ? (
-          <View style={{ marginTop: 10 }}>
-            <Text style={styles.dim}>Quick buy</Text>
-            {chips([[1, '$1'], [5, '$5'], [10, '$10'], [25, '$25'], [50, '$50']].filter(([u]) => u >= (minUsd || (chain === 'solana' ? 5 : 1))), quick, usdAmt || null)}
-          </View>
-        ) : null}
-        <View style={styles.ledger}>
-          <View style={styles.field}>
-            <View style={styles.sideTop}><Text style={styles.dim}>You pay</Text><Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text></View>
+        <Rise k="market">
+          {paySwitch}
+          {buying ? (
+            <View style={{ marginTop: 14 }}>
+              <Text style={styles.dim}>Quick buy</Text>
+              {chips([[1, '$1'], [5, '$5'], [10, '$10'], [25, '$25'], [50, '$50']].filter(([u]) => u >= (minUsd || (chain === 'solana' ? 5 : 1))).slice(0, 4), quick, usdAmt || null)}
+            </View>
+          ) : null}
+          <Card p={p} active={false}>
+            <View style={styles.cardHead}><Text style={styles.dim}>You pay</Text><Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text></View>
             <View style={styles.cardMain}>
               <View style={styles.coinChip}>{buying ? payCoin : tokenCoin}<Text style={styles.coinText}>{unit}</Text></View>
               <Pressable onPress={() => { clear(); setRound((r) => r + 1); }} style={{ flex: 1 }}>
                 <Text style={[styles.amount, serif, over && { color: DOWN }, !hasAmount && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{shownAmount}</Text>
               </Pressable>
             </View>
-            <View style={styles.cardBottom}>
-              {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
-              <Text style={styles.dim}>{usdIn}</Text>
+            <Text style={[styles.dim, { textAlign: 'right', marginTop: 4, minHeight: 16 }]}>{usdIn}</Text>
+            {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
+            <View style={styles.midRow}>
+              <View style={styles.hairFlex} />
+              <View style={[styles.arrow, { borderColor: GOLD }]}><Feather name="arrow-down" size={15} color={GOLD} /></View>
+              <View style={styles.hairFlex} />
             </View>
-          </View>
-          <View style={styles.midRow}>
-            <View style={styles.hairFlex} />
-            <View style={[styles.arrow, { borderColor: GOLD }]}><Feather name="arrow-down" size={15} color={GOLD} /></View>
-            <View style={styles.hairFlex} />
-          </View>
-          <View style={styles.field}>
-            <View style={styles.sideTop}><Text style={styles.dim}>You get, about</Text><Text style={styles.dim}>{usdOut}</Text></View>
+            <View style={styles.cardHead}><Text style={styles.dim}>You get, about</Text><Text style={styles.dim}>{usdOut}</Text></View>
             <View style={styles.cardMain}>
               <View style={styles.coinChip}>{buying ? tokenCoin : payCoin}<Text style={styles.coinText}>{getSym}</Text></View>
               <View style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}>
@@ -453,31 +502,26 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
                   : <Text style={[styles.amount, serif, { color: quote ? p.accent : p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{quote ? num(quote.toAmount) : '0'}</Text>}
               </View>
             </View>
+          </Card>
+
+          <View style={styles.slip}>
+            {quote ? (
+              <Rise k={quote.quoteId}>
+                {line('Rate', '1 ' + quote.fromSymbol + ' ≈ ' + num(quote.toAmount / quote.fromAmount, 8) + ' ' + quote.toSymbol)}
+                {line('Fee, already included', quote.feeLabel)}
+                {line('Lost to price and fees', quote.impactPct + '%', quote.impactPct > 3 ? DOWN : null)}
+                <QuoteTimer expiresAt={quote.expiresAt} color={GOLD} track={p.keyEdge} />
+              </Rise>
+            ) : (
+              <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 10 }, error && { color: DOWN }]}>
+                {error || (loading ? 'Getting the best price' : 'Tap a quick amount or type one to see your price.')}
+              </Text>
+            )}
           </View>
-        </View>
 
-        <View style={styles.slip}>
-          {quote ? (
-            <>
-              {line('Rate', '1 ' + quote.fromSymbol + ' ≈ ' + num(quote.toAmount / quote.fromAmount, 8) + ' ' + quote.toSymbol)}
-              {line('Fee, already included', quote.feeLabel)}
-              {line('Lost to price and fees', quote.impactPct + '%', quote.impactPct > 3 ? DOWN : null)}
-              <QuoteTimer expiresAt={quote.expiresAt} color={GOLD} track={p.keyEdge} />
-            </>
-          ) : (
-            <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 10 }, error && { color: DOWN }]}>
-              {error || (loading ? 'Getting the best price' : 'Tap a quick amount or type one to see your price.')}
-            </Text>
-          )}
-        </View>
-
-        {keypad}
-
-        <Pressable disabled={!ready} onPress={() => { setPinErr(''); setGate(true); }} style={{ marginTop: 8, opacity: ready ? 1 : 0.4 }}>
-          <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} style={styles.button}>
-            <Text style={styles.buttonText}>{buttonText}</Text>
-          </LinearGradient>
-        </Pressable>
+          {keypad}
+          {cta(ready, submit, buttonText)}
+        </Rise>
       </View>
     );
   }
@@ -502,45 +546,44 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 }
 
 const getStyles = (p) => StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.65)', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '95%', backgroundColor: p.sheetBottom, borderTopLeftRadius: 18, borderTopRightRadius: 18, borderTopWidth: 2, borderWidth: 1, borderColor: p.sheetEdge, borderTopColor: '#E8D9B0' },
+  overlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.7)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '95%', backgroundColor: p.sheetBottom, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, borderWidth: 1, borderColor: p.sheetEdge, borderTopColor: '#E8D9B0' },
   grabber: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: p.keyEdge, marginTop: 10, marginBottom: 12 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  title: { color: p.text, fontSize: 21 },
-  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.keyEdge, marginTop: 8 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 11, borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  title: { color: p.text, fontSize: 22 },
+  close: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.keyEdge, marginTop: 10 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: '#E8D9B0' },
   tabText: { color: p.sub, fontSize: 14, fontWeight: '800' },
   amount: { color: p.text, fontSize: 32, textAlign: 'right' },
   dim: { color: p.sub, fontSize: 12 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  qchip: { paddingHorizontal: 13, height: 30, borderRadius: 4, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
-  qchipOn: { borderColor: '#E8D9B0' },
-  qchipText: { color: p.text, fontSize: 12.5, fontWeight: '800' },
-  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 },
-  segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 6, padding: 3 },
-  segItem: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 4 },
+  chipRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  qchip: { flex: 1, height: 36, borderRadius: 10, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.02)' },
+  qchipOn: { borderColor: '#E8D9B0', backgroundColor: 'rgba(232,217,176,0.1)' },
+  qchipText: { color: p.text, fontSize: 13, fontWeight: '800' },
+  payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
+  segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 12, padding: 3 },
+  segItem: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 9 },
   segText: { color: p.sub, fontSize: 12, fontWeight: '800' },
-  ledger: { marginTop: 12, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 6, backgroundColor: p.keyFill, overflow: 'hidden' },
-  field: { padding: 14, flexDirection: 'column' },
-  fieldOn: { backgroundColor: 'rgba(232,217,176,0.07)', borderLeftWidth: 2, borderLeftColor: '#E8D9B0' },
-  fieldValue: { color: p.text, fontSize: 26, marginTop: 4 },
-  sideTop: { flexDirection: 'row', justifyContent: 'space-between' },
-  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-  hair: { height: StyleSheet.hairlineWidth, backgroundColor: p.keyEdge, marginHorizontal: 14 },
-  midRow: { flexDirection: 'row', alignItems: 'center', height: 26 },
+  cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
+  valueRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, minHeight: 44 },
+  fieldValue: { color: p.text, fontSize: 30, flexShrink: 1 },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
+  unitTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingLeft: 4, paddingRight: 12, borderRadius: 22, borderWidth: 1, borderColor: p.keyEdge },
+  midRow: { flexDirection: 'row', alignItems: 'center', height: 40, marginTop: 6 },
   hairFlex: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: p.keyEdge },
-  arrow: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.sheetBottom },
+  arrow: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: 10 },
   coinChip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5, paddingLeft: 5, paddingRight: 12, borderRadius: 24, borderWidth: 1, borderColor: p.keyEdge },
   coinText: { color: p.text, fontSize: 15, fontWeight: '800' },
-  slip: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: p.keyEdge, paddingVertical: 6, minHeight: 88, justifyContent: 'center' },
+  slip: { marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: p.keyEdge, paddingVertical: 6, minHeight: 88, justifyContent: 'center' },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
   lineValue: { color: p.text, fontSize: 14, fontWeight: '800', flexShrink: 1, textAlign: 'right' },
   keyRow: { flexDirection: 'row' },
-  key: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  keyText: { color: p.text, fontSize: 23 },
-  button: { height: 56, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  key: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  keyText: { color: p.text, fontSize: 24 },
+  button: { height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.4 },
   seal: { width: 68, height: 68, borderRadius: 34, borderWidth: 1.5, borderColor: p.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   received: { color: p.text, fontSize: 30, marginTop: 4, marginBottom: 8 },

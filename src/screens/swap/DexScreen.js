@@ -160,6 +160,7 @@ export default function DexScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
+      {mode === 'market' ? (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
         <View style={styles.heroTop}>
@@ -204,11 +205,25 @@ export default function DexScreen({ navigation }) {
         <View style={styles.ruleThick} />
         <View style={styles.ruleThin} />
       </LinearGradient>
+      ) : (
+      <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+        <Glow id="dexHeroSlim" size={260} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
+        <View style={styles.heroTop}>
+          <Pressable onPress={() => { setMode('market'); setQuery(''); }} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.slimTitle, serif]}>{mineMode ? 'Token wallet' : 'Communities'}</Text>
+            <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallets' : 'Follow traders and copy their ideas'}</Text>
+          </View>
+        </View>
+        <View style={styles.ruleThick} />
+        <View style={styles.ruleThin} />
+      </LinearGradient>
+      )}
 
       {commMode ? (
-        <CommunitiesHome navigation={navigation} header={top} />
+        <CommunitiesHome navigation={navigation} />
       ) : mineMode && !q ? (
-        loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}<View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
+        loading ? <ScrollView showsVerticalScrollIndicator={false}><View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
           <MyTokens
             tokens={tokens}
             total={total}
@@ -219,7 +234,6 @@ export default function DexScreen({ navigation }) {
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
             onOpen={open}
             onMarket={() => setMode('market')}
-            header={top}
           />
         )
       ) : (
@@ -278,6 +292,7 @@ const getStyles = (colors) => StyleSheet.create({
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 32, letterSpacing: 0.3 },
+  slimTitle: { color: '#fff', fontSize: 28, letterSpacing: 0.3 },
   subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 8, letterSpacing: 0.3 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 46, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: 'rgba(232,217,176,0.5)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
