@@ -26,4 +26,5 @@ export function formatCompact(n) {
   return '$' + n.toFixed(0);
 }
 export const getPnlEvm = (chain, addr) => apiGet('/dex/pnl-evm/' + chain + '/' + addr);
+export const getEvmHolders = (chain, addr) => apiGet('/dex/evm-holders/' + chain + '/' + addr);
 export const getEvmToken = (chain, addr) => apiGet('/dex/evm-token/' + chain + '/' + addr);

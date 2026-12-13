@@ -30,7 +30,7 @@ const MESSAGES = {
   unsafe_token: 'This token failed our safety check, so trading it is blocked.',
   swap_pending_support: 'Your trade is being checked. Look at your balance before trying again.',
 };
-const message = (c, gas) => (gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || 'The trade did not go through. Please try again.');
+const message = (c, gas, minUsd) => (c === 'below_minimum' && minUsd ? 'The smallest trade here is $' + minUsd + '.' : gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || 'The trade did not go through. Please try again.');
 
 // Thin bar that drains while the quote is valid.
 function QuoteTimer({ expiresAt, color, track }) {
@@ -49,7 +49,7 @@ function QuoteTimer({ expiresAt, color, track }) {
   );
 }
 
-export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, minGas, onClose, onDone }) {
+export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, minGas, minUsd, onClose, onDone }) {
   const p = usePalette();
   const c = p.colors;
   const styles = getStyles(p);
@@ -100,7 +100,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     const t = setTimeout(() => {
       quoteDex({ chain, mint: token.mint, side, quoteSymbol: paySym, amount: sellAll ? 'max' : amount, acceptRisk: accepted })
         .then((q) => { if (id === seq.current) { setQuote(q); setError(''); setLoading(false); } })
-        .catch((e) => { if (id === seq.current) { setQuote(null); setError(message(e.code, gasName)); setLoading(false); } });
+        .catch((e) => { if (id === seq.current) { setQuote(null); setError(message(e.code, gasName, minUsd)); setLoading(false); } });
     }, round ? 0 : 600);
     return () => clearTimeout(t);
   }, [visible, amount, paySym, side, accepted, round, busyElsewhere]);
@@ -164,7 +164,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       clear();
       if (code === 'quote_expired') setRound((r) => r + 1);
       else setAmount('');
-      setError(message(code, gasName));
+      setError(message(code, gasName, minUsd));
     }
   };
 

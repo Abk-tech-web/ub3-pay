@@ -10,6 +10,7 @@ import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import TradeSheet from '../../components/dex/TradeSheet';
 import Holders from '../../components/dex/Holders';
+import EvmHolders from '../../components/dex/EvmHolders';
 import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
@@ -49,7 +50,7 @@ export default function DexTokenScreen({ route, navigation }) {
     setFailed(false);
     const req = evm ? getEvmToken(chain, mint) : getToken(mint);
     return req
-      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol, minGas: r.minGas }); setLoaded(true); })
+      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol, minGas: r.minGas, minUsd: r.minUsd, partial: r.partial }); setLoaded(true); })
       .catch(() => setFailed(true));
   }, [mint, chain]);
 
@@ -155,6 +156,10 @@ export default function DexTokenScreen({ route, navigation }) {
           <Pressable onPress={load} style={styles.section}><Text style={[styles.dim, { color: colors.danger }]}>Could not load your balance. Tap to try again.</Text></Pressable>
         ) : null}
 
+        {extra.partial && !failed ? (
+          <Pressable onPress={load} style={styles.section}><Text style={[styles.dim, { color: colors.warning }]}>Some balances could not be read right now. Tap to refresh.</Text></Pressable>
+        ) : null}
+
         {token && holding > 0 ? (
           <View style={styles.holding}>
             <View style={styles.holdingTop}>
@@ -191,6 +196,8 @@ export default function DexTokenScreen({ route, navigation }) {
         ) : null}
 
         {!evm && token ? <Holders mint={mint} price={token.usdPrice} symbol={token.symbol} /> : null}
+
+        {evm && token ? <EvmHolders chain={chain} addr={mint} symbol={token.symbol} price={token.usdPrice} /> : null}
 
         {evm ? (
           <View style={styles.section}>
@@ -255,7 +262,7 @@ export default function DexTokenScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} minGas={extra.minGas} onClose={() => setSheet(false)} onDone={done} /> : null}
+      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} minGas={extra.minGas} minUsd={extra.minUsd} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
 }
