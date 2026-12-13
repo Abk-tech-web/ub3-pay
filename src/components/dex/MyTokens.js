@@ -33,7 +33,7 @@ function AddressChip({ address, label = 'Solana wallet', styles, colors }) {
   );
 }
 
-export default function MyTokens({ tokens, total, address, evmAddress, error, refreshing, onRefresh, onOpen, onMarket, header }) {
+export default function MyTokens({ tokens, total, address, evmAddress, error, refreshing, onRefresh, onOpen, onMarket, header, wallet, onImport, onUseUb3, onUseOwn, onRemove }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [sort, setSort] = useState('value');
@@ -88,9 +88,21 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         ) : <Text style={styles.heroNote}>{tokens.length ? 'Buy a token here to see your profit and loss' : 'Nothing held yet. Your profit and loss will show here.'}</Text>}
 
         <View style={{ marginTop: 14, alignSelf: 'flex-start', gap: 8 }}>
-          <AddressChip address={address} styles={styles} colors={colors} />
-          {evmAddress ? <AddressChip address={evmAddress} label="Base and BNB wallet" styles={styles} colors={colors} /> : (
+          <AddressChip address={address} label={wallet && wallet.active ? 'Your wallet' : 'Solana wallet'} styles={styles} colors={colors} />
+          {wallet && wallet.active ? <View style={styles.addr}><Text style={styles.addrText}>Base and BNB use your UB3 wallet</Text></View> : evmAddress ? <AddressChip address={evmAddress} label="Base and BNB wallet" styles={styles} colors={colors} /> : (
             <View style={styles.addr}><Text style={styles.addrText}>Base and BNB wallet  pull down to load</Text></View>
+          )}
+        </View>
+        <View style={styles.walletRow}>
+          {wallet && wallet.address ? (
+            <>
+              {wallet.active
+                ? <Pressable onPress={onUseUb3} style={styles.walletBtn}><Text style={styles.walletBtnText}>Use UB3 wallet</Text></Pressable>
+                : <Pressable onPress={onUseOwn} style={styles.walletBtn}><Text style={styles.walletBtnText}>Use my own wallet</Text></Pressable>}
+              <Pressable onPress={onRemove} style={styles.walletBtn}><Text style={[styles.walletBtnText, { color: '#FB7185' }]}>Remove my wallet</Text></Pressable>
+            </>
+          ) : (
+            <Pressable onPress={onImport} style={styles.walletBtn}><Feather name="key" size={13} color={GOLD} /><Text style={styles.walletBtnText}>Use your own Solana wallet</Text></Pressable>
           )}
         </View>
         {sum > 0 ? (
@@ -184,6 +196,9 @@ const getStyles = (colors) => StyleSheet.create({
   walletBadge: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
   heroTitle: { color: '#fff', fontSize: 19, fontWeight: '800' },
   heroSmall: { color: 'rgba(255,255,255,0.65)', fontSize: 12, marginTop: 2 },
+  walletRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  walletBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 3, borderWidth: 1, borderColor: GOLD },
+  walletBtnText: { color: GOLD, fontSize: 12, fontWeight: '800' },
   addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
   addrText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700' },
   heroLabel: { color: GOLD, fontSize: 13 },

@@ -9,6 +9,7 @@ import TokenIcon from '../TokenIcon';
 import PinGate from '../PinGate';
 import ProcessingOverlay from '../ProcessingOverlay';
 import { quoteDex, executeDex, createLimit, formatPrice } from '../../services/dexService';
+import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, serif, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
 
@@ -22,6 +23,9 @@ const DAYS = [[1, '1 day'], [7, '7 days'], [30, '30 days']];
 const STABLES = ['USDC', 'USDT'];
 const MESSAGES = {
   below_minimum: 'This is below the smallest trade allowed.',
+  sign_failed: 'Your wallet could not sign this trade. Try again.',
+  wrong_wallet: 'This trade was not made for your wallet. Try again.',
+  no_wallet: 'Your own wallet is not on this phone any more. Import it again or switch to the UB3 wallet.',
   above_maximum: 'This is above the largest trade allowed.',
   insufficient_balance: 'Not enough balance. Keep a little SOL for network costs.',
   insufficient_gas: 'Add a little SOL to your wallet to pay the network cost.',
@@ -131,7 +135,9 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const unit = buying ? paySym : token.symbol;
   const balance = buying ? pay[paySym] || 0 : holding;
   const risky = !!(token.warnings && token.warnings.length);
-  const limitMode = mode === 'limit';
+  const wallet = useImportedWallet();
+  const ownWallet = chain === 'solana' && wallet.active;
+  const limitMode = mode === 'limit' && !ownWallet;
   const value = parseFloat(amount) || 0;
   const over = !usdAmt && value > balance * (1 + 1e-9);
   const needsAccept = risky && !accepted;
@@ -320,7 +326,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Feather name="x" size={18} color={p.sub} /></Pressable>
       </View>
       <View style={styles.tabs}>
-        {[['market', 'Market'], ['limit', 'Limit order']].map(([k, l]) => (
+        {[['market', 'Market'], ['limit', 'Limit order']].filter(([k]) => k === 'market' || !ownWallet).map(([k, l]) => (
           <Pressable key={k} onPress={() => { setMode(k); setError(''); }} style={[styles.tab, mode === k && styles.tabOn]}>
             <Text style={[styles.tabText, mode === k && { color: p.text }]}>{l}</Text>
           </Pressable>

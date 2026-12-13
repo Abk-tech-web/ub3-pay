@@ -1,16 +1,33 @@
 import { apiGet, apiPost } from './api';
+import { loadWallet, activeAddress, signBase64 } from './importedWallet';
+
+// When the person trades from their own wallet, Solana calls carry its address.
+const who = async () => { await loadWallet(); return activeAddress(); };
+const withAddr = (path, a) => (a ? path + (path.indexOf('?') >= 0 ? '&' : '?') + 'address=' + a : path);
+const external = new Set();
 
 export const getDexStatus = () => apiGet('/dex/status');
 export const getTrending = () => apiGet('/dex/trending');
 export const searchTokens = (q) => apiGet('/dex/search?q=' + encodeURIComponent(q));
-export const getToken = (mint) => apiGet('/dex/token/' + mint);
+export const getToken = async (mint) => apiGet(withAddr('/dex/token/' + mint, await who()));
 export const getTokenChart = (mint, tf, chain = 'solana') => apiGet('/dex/chart/' + mint + '?tf=' + tf + '&chain=' + chain);
-export const getHolders = (mint) => apiGet('/dex/holders/' + mint);
+export const getHolders = async (mint) => apiGet(withAddr('/dex/holders/' + mint, await who()));
 export const getPnl = (mint) => apiGet('/dex/pnl/' + mint);
-export const getPortfolio = () => apiGet('/dex/portfolio');
+export const getPortfolio = async () => apiGet(withAddr('/dex/portfolio', await who()));
 export const getMarket = (chain, tab) => apiGet('/dex/market?chain=' + chain + '&tab=' + tab);
-export const quoteDex = (body) => apiPost('/dex/quote', body);
-export const executeDex = (quoteId, pin) => apiPost('/dex/execute', { quoteId, pin });
+export const quoteDex = async (body) => {
+  const a = !body.chain || body.chain === 'solana' ? await who() : null;
+  const q = await apiPost('/dex/quote', a ? Object.assign({}, body, { address: a }) : body);
+  if (a && q && q.quoteId) external.add(q.quoteId);
+  return q;
+};
+// Own wallet: the server builds the trade, this phone signs it, the server sends it.
+const executeImported = async (quoteId) => {
+  const p = await apiPost('/dex/prepare', { quoteId });
+  const signedTransaction = await signBase64(p.transaction);
+  return apiPost('/dex/submit', { quoteId, signedTransaction });
+};
+export const executeDex = (quoteId, pin) => (external.has(quoteId) ? executeImported(quoteId) : apiPost('/dex/execute', { quoteId, pin }));
 
 export function formatPrice(p) {
   if (p == null) return '-';

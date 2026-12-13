@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,8 @@ import ChainIcon from '../../components/dex/ChainIcon';
 import { getAlerts } from '../../services/trackerService';
 import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
+import ImportWallet from '../../components/dex/ImportWallet';
+import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
 import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
 
@@ -22,6 +24,8 @@ const MEM = {};
 const SUBTITLE = { solana: 'Trade Solana tokens from your wallet', base: 'Trade Base tokens from your wallet', bsc: 'Trade BNB Chain tokens from your wallet' };
 
 export default function DexScreen({ navigation }) {
+  const wallet = useImportedWallet();
+  const [importing, setImporting] = useState(false);
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
@@ -72,7 +76,7 @@ export default function DexScreen({ navigation }) {
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
     return () => { alive = false; clearTimeout(t); };
-  }, [remote ? q : '', chain, tab, mode, reload]);
+  }, [remote ? q : '', chain, tab, mode, reload, wallet.active, wallet.address]);
 
   const shown = q && !remote
     ? tokens.filter((t) => (t.symbol + ' ' + t.name + ' ' + t.mint).toLowerCase().indexOf(q.toLowerCase()) >= 0)
@@ -234,6 +238,11 @@ export default function DexScreen({ navigation }) {
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
             onOpen={open}
             onMarket={() => setMode('market')}
+            wallet={wallet}
+            onImport={() => setImporting(true)}
+            onUseUb3={() => setActive(false)}
+            onUseOwn={() => setActive(true)}
+            onRemove={() => Alert.alert('Remove your wallet?', 'It is deleted from this phone only. Your funds stay in the wallet. Keep your phrase or key safe so you can use it again.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => removeWallet() }])}
           />
         )
       ) : (
@@ -266,6 +275,7 @@ export default function DexScreen({ navigation }) {
       )}
         </>
       )}
+      <ImportWallet visible={importing} onClose={() => setImporting(false)} onDone={() => setImporting(false)} />
     </View>
   );
 }
