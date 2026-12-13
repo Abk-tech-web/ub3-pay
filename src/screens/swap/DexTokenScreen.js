@@ -49,7 +49,7 @@ export default function DexTokenScreen({ route, navigation }) {
     setFailed(false);
     const req = evm ? getEvmToken(chain, mint) : getToken(mint);
     return req
-      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol }); setLoaded(true); })
+      .then((r) => { setToken(r.token); setHolding(r.holding); setPay(r.pay || {}); setExtra({ payOptions: r.payOptions, gasSymbol: r.gasSymbol, minGas: r.minGas }); setLoaded(true); })
       .catch(() => setFailed(true));
   }, [mint, chain]);
 
@@ -239,7 +239,7 @@ export default function DexTokenScreen({ route, navigation }) {
         </View>
       </Modal>
 
-      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} onClose={() => setSheet(false)} onDone={done} /> : null}
+      {token && loaded ? <TradeSheet visible={sheet} side={side} token={token} holding={holding} pay={pay} chain={chain} payOptions={extra.payOptions} gasSymbol={extra.gasSymbol} minGas={extra.minGas} onClose={() => setSheet(false)} onDone={done} /> : null}
     </View>
   );
 }

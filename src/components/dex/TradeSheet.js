@@ -48,7 +48,7 @@ function QuoteTimer({ expiresAt, color, track }) {
   );
 }
 
-export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, onClose, onDone }) {
+export default function TradeSheet({ visible, side, token, holding, pay, chain = 'solana', payOptions, gasSymbol, minGas, onClose, onDone }) {
   const p = usePalette();
   const c = p.colors;
   const styles = getStyles(p);
@@ -130,9 +130,11 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     Vibration.vibrate(8);
     if (!(balance > 0)) { clear(); setAmount(''); setError('You have no ' + unit + ' to use here.'); return; }
     if (!buying && f === 1) return edit(String(holding), true);
-    const usable = buying && paySym === 'SOL' ? Math.max(0, balance - GAS) : balance;
+    const nativeSym = chain === 'solana' ? 'SOL' : gasName;
+    const reserve = chain === 'solana' ? GAS : (minGas || 0.0008) * 2;
+    const usable = buying && paySym === nativeSym ? Math.max(0, balance - reserve) : balance;
     const v = Math.floor(usable * f * 1e6) / 1e6;
-    if (!(v > 0)) { clear(); setAmount(''); setError('Keep about ' + GAS + ' SOL for network costs. Add more SOL to trade.'); return; }
+    if (!(v > 0)) { clear(); setAmount(''); setError('Keep about ' + reserve + ' ' + nativeSym + ' for network costs. Add more ' + nativeSym + ' to trade.'); return; }
     return edit(v.toFixed(6).replace(/\.?0+$/, ''));
   };
 

@@ -17,6 +17,10 @@ const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
 const TABS = [['trending', 'Trending', 'zap', '#E8D9B0'], ['gainers', 'Top gainers', 'trending-up', '#10B981'], ['losers', 'Top losers', 'trending-down', '#F43F5E']];
 const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Token wallet', 'Your tokens', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
 
+// last lists seen, so a chain opens instantly while a fresh copy loads
+const MEM = {};
+const SUBTITLE = { solana: 'Trade Solana tokens from your wallet', base: 'Trade Base tokens from your wallet', bsc: 'Trade BNB Chain tokens from your wallet' };
+
 export default function DexScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
@@ -44,15 +48,26 @@ export default function DexScreen({ navigation }) {
   }, [navigation]);
   const remote = !!q && chain === 'solana' && !mineMode;
 
+  // warm the other chains in the background so switching is instant
+  useEffect(() => {
+    const t = setTimeout(() => {
+      ['solana', 'base', 'bsc'].forEach((c) => { if (!MEM[c + ':trending']) getMarket(c, 'trending').then((r) => { if ((r.tokens || []).length) MEM[c + ':trending'] = r.tokens; }).catch(() => {}); });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     if (commMode) { setLoading(false); return undefined; }
     let alive = true;
     setError('');
-    if (!refreshing) setLoading(true);
+    const memKey = chain + ':' + tab;
+    const useMem = !remote && !mineMode && !!MEM[memKey];
+    if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
+    else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
       (remote ? searchTokens(q) : mineMode ? getPortfolio() : getMarket(chain, tab))
-        .then((r) => { if (alive) { setTokens(r.tokens || []); setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); } })
-        .catch((e) => { if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
+        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); } })
+        .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
     return () => { alive = false; clearTimeout(t); };
@@ -156,7 +171,7 @@ export default function DexScreen({ navigation }) {
           ) : null}
           <View>
             <Text style={[styles.title, serif]}>UB3 Exchange</Text>
-            <Text style={styles.subtitle}>Trade Solana tokens from your wallet</Text>
+            <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallet' : commMode ? 'Follow traders and copy their ideas' : SUBTITLE[chain]}</Text>
           </View>
         </View>
         <View style={styles.search}>
@@ -203,7 +218,7 @@ export default function DexScreen({ navigation }) {
       {loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC' : 'Trade with USDT or USDC'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
 <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
@@ -211,7 +226,7 @@ export default function DexScreen({ navigation }) {
           ListHeaderComponent={<>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC' : 'Trade with USDT or USDC'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
 </>}
