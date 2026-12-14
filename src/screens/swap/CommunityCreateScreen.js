@@ -20,6 +20,7 @@ export default function CommunityCreateScreen({ navigation }) {
   const [handle, setHandle] = useState('');
   const [bio, setBio] = useState('');
   const [amounts, setAmounts] = useState(false);
+  const [tokens, setTokens] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const verified = !!(user && user.bvnVerified === true);
@@ -28,7 +29,7 @@ export default function CommunityCreateScreen({ navigation }) {
   const create = async () => {
     setBusy(true); setErr('');
     try {
-      await createCommunity({ name, handle, bio, showAmounts: amounts });
+      await createCommunity({ name, handle, bio, showAmounts: amounts, showTrades: tokens });
       navigation.replace('Community', { handle });
     } catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
@@ -57,12 +58,26 @@ export default function CommunityCreateScreen({ navigation }) {
           <Text style={styles.label}>About</Text>
           <TextInput value={bio} onChangeText={setBio} maxLength={160} multiline placeholder="What do you trade, and how?" placeholderTextColor={colors.textSecondary} style={[styles.input, { height: 84, textAlignVertical: 'top' }]} />
 
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={styles.switchTitle}>Show dollar amounts</Text>
-              <Text style={styles.hint}>Off by default. Members then see percentages only.</Text>
+          <View style={styles.privacy}>
+            <View style={styles.privacyHead}>
+              <Feather name="shield" size={16} color={colors.violet} />
+              <Text style={styles.privacyTitle}>Your privacy</Text>
             </View>
-            <Switch value={amounts} onValueChange={setAmounts} trackColor={{ true: colors.violet }} />
+            <Text style={styles.hint}>Both are off. Members see only your percentage results until you turn these on. You can change them any time in community settings.</Text>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.switchTitle}>Show my traded tokens</Text>
+                <Text style={styles.hint}>Members see which tokens you buy and sell, and your best trade.</Text>
+              </View>
+              <Switch value={tokens} onValueChange={setTokens} trackColor={{ true: colors.violet }} />
+            </View>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, paddingRight: 12 }}>
+                <Text style={styles.switchTitle}>Show my net profit</Text>
+                <Text style={styles.hint}>Members see your profit in dollars, not only in percent.</Text>
+              </View>
+              <Switch value={amounts} onValueChange={setAmounts} trackColor={{ true: colors.violet }} />
+            </View>
           </View>
 
           <View style={styles.verify}>
@@ -70,7 +85,7 @@ export default function CommunityCreateScreen({ navigation }) {
             <Text style={styles.hint}>{verified ? 'Your full name and photo show on your community.' : 'Verify your BVN to get the Verified badge. Until then your community shows Not verified and only your first name.'}</Text>
           </View>
 
-          <Text style={styles.hint}>Members see the trades you make in UB3 Dex, after the delay you choose in settings. Nobody can trade from your wallet.</Text>
+          <Text style={styles.hint}>Nobody can trade from your wallet. Results come only from trades made in UB3 Dex.</Text>
 
           {err ? <Text style={styles.err}>{err}</Text> : null}
           <Pressable onPress={create} disabled={!ready || busy} style={[styles.cta, (!ready || busy) && { opacity: 0.45 }]}>
@@ -92,9 +107,12 @@ const getStyles = (colors) => StyleSheet.create({
   label: { color: colors.textSecondary, fontSize: 12, fontWeight: '800', marginTop: 18, marginBottom: 6 },
   input: { backgroundColor: colors.bgCard, borderRadius: 16, borderWidth: 1, borderColor: colors.border, color: colors.textPrimary, paddingHorizontal: 14, paddingVertical: 13, fontSize: 15 },
   handleRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgCard, borderRadius: 16, borderWidth: 1, borderColor: colors.border, paddingLeft: 14 },
-  at: { color: GOLD, fontSize: 16, fontWeight: '900', marginRight: 6 },
+  at: { color: colors.violet, fontSize: 16, fontWeight: '900', marginRight: 6 },
   hint: { color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 6 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 22 },
+  privacy: { marginTop: 22, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  privacyHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  privacyTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: '800' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', marginTop: 18 },
   switchTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
   verify: { marginTop: 22, padding: 14, borderRadius: 18, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, alignItems: 'flex-start', gap: 8, marginBottom: 14 },
   err: { color: '#F43F5E', marginTop: 14, textAlign: 'center' },

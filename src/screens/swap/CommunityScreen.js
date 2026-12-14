@@ -159,7 +159,7 @@ export default function CommunityScreen({ navigation, route }) {
             <Text style={[styles.heading, serif]}>Recent trades</Text>
             {c.tradeDelayMin ? <Text style={styles.sub}>Shown {c.tradeDelayMin} min late</Text> : <Text style={styles.sub}>Live</Text>}
           </View>
-          {!trades.length ? <Text style={styles.empty}>No trades to show yet.</Text> : trades.map((t, i) => {
+          {!trades.length ? <Text style={styles.empty}>{c.showTrades || owner ? 'No trades to show yet.' : 'This leader keeps traded tokens private.'}</Text> : trades.map((t, i) => {
             const sell = t.side === 'sell';
             return (
               <Pressable key={i} onPress={() => navigation.navigate('DexToken', { mint: t.mint, token: { mint: t.mint, symbol: t.symbol, icon: t.icon, chain: t.chain || 'solana' }, chain: t.chain || 'solana' })} style={styles.trade}>
@@ -208,13 +208,14 @@ function Settings({ visible, onClose, community, onSaved, colors, styles, handle
   const [name, setName] = useState(community.name);
   const [bio, setBio] = useState(community.bio);
   const [amounts, setAmounts] = useState(community.showAmounts);
+  const [tokens, setTokens] = useState(community.showTrades === true);
   const [delay, setDelay] = useState(community.tradeDelayMin);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { if (visible) { setName(community.name); setBio(community.bio); setAmounts(community.showAmounts); setDelay(community.tradeDelayMin); setErr(''); } }, [visible]);
+  useEffect(() => { if (visible) { setName(community.name); setBio(community.bio); setAmounts(community.showAmounts); setTokens(community.showTrades === true); setDelay(community.tradeDelayMin); setErr(''); } }, [visible]);
   const save = async () => {
     setBusy(true); setErr('');
-    try { await saveCommunity(handle, { name, bio, showAmounts: amounts, tradeDelayMin: delay }); onSaved(); }
+    try { await saveCommunity(handle, { name, bio, showAmounts: amounts, showTrades: tokens, tradeDelayMin: delay }); onSaved(); }
     catch (e) { setErr(errorText(e)); }
     finally { setBusy(false); }
   };
@@ -229,10 +230,17 @@ function Settings({ visible, onClose, community, onSaved, colors, styles, handle
         <TextInput value={bio} onChangeText={setBio} maxLength={160} multiline style={[styles.input, { height: 72, textAlignVertical: 'top' }]} placeholderTextColor={colors.textSecondary} />
         <View style={styles.switchRow}>
           <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={styles.tradeName}>Show dollar amounts</Text>
+            <Text style={styles.tradeName}>Show my net profit</Text>
             <Text style={styles.sub}>Off: members see percentages only.</Text>
           </View>
           <Switch value={amounts} onValueChange={setAmounts} trackColor={{ true: colors.violet }} />
+        </View>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={styles.tradeName}>Show my traded tokens</Text>
+            <Text style={styles.sub}>Off: members cannot see which tokens you trade.</Text>
+          </View>
+          <Switch value={tokens} onValueChange={setTokens} trackColor={{ true: colors.violet }} />
         </View>
         <Text style={styles.label}>Show my trades to members</Text>
         <View style={styles.chips}>

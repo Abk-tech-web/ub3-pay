@@ -118,7 +118,7 @@ const styles = (c) => StyleSheet.create({
   title: { color: c.textPrimary, fontSize: 21, fontWeight: '800' },
   note: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(125,211,252,0.1)' },
   noteText: { flex: 1, color: c.textPrimary, fontSize: 13, lineHeight: 19 },
-  small: { color: c.textPrimarySecondary, fontSize: 12, lineHeight: 18, marginTop: 10 },
+  small: { color: c.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 10 },
   input: { marginTop: 14, minHeight: 110, textAlignVertical: 'top', color: c.textPrimary, fontSize: 15, padding: 16, borderWidth: 1, borderColor: c.border, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.04)' },
   err: { color: '#FB7185', fontSize: 13, marginTop: 10, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 10, marginTop: 16 },

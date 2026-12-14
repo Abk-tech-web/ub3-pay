@@ -132,7 +132,7 @@ export default function DexScreen({ navigation }) {
         <View style={styles.names}>
           <View style={styles.symbolRow}>
             <Text style={styles.symbol} numberOfLines={1}>{item.symbol}</Text>
-            {item.verified === true ? <Feather name="check-circle" size={12} color={GOLD} /> : null}
+            {item.verified === true ? <Feather name="check-circle" size={12} color={colors.violet} /> : null}
             {item.verified === false ? <Feather name="alert-triangle" size={12} color={colors.warning} /> : null}
           </View>
           <Text style={styles.sub} numberOfLines={1}>
@@ -159,9 +159,9 @@ export default function DexScreen({ navigation }) {
           const on = mode === k;
           return (
             <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={({ pressed }) => [styles.tile, on && styles.tileOn, pressed && { transform: [{ scale: 0.96 }] }]}>
-              {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? GOLD : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? GOLD : colors.textSecondary} />}
+              {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? colors.violet : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
-              <Text style={[styles.tileCaption, on && { color: GOLD }]} numberOfLines={1}>{caption}</Text>
+              <Text style={[styles.tileCaption, on && { color: colors.violet }]} numberOfLines={1}>{caption}</Text>
             </Pressable>
           );
         })}
@@ -169,7 +169,7 @@ export default function DexScreen({ navigation }) {
 
       <Pressable onPress={() => navigation.navigate('Tracker')} style={styles.trackCard}>
         <View style={styles.trackIcon}>
-          <Feather name="crosshair" size={20} color={GOLD} />
+          <Feather name="crosshair" size={20} color={colors.violet} />
           {unread ? <View style={styles.trackBadge}><Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text></View> : null}
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
@@ -184,8 +184,8 @@ export default function DexScreen({ navigation }) {
           {TABS.map(([k, label, icon, tone]) => {
             const on = tab === k;
             return (
-              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { backgroundColor: 'rgba(125,211,252,0.15)' }]}>
-                <Feather name={icon} size={14} color={on ? GOLD : colors.textSecondary} />
+              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { backgroundColor: 'rgba(124,58,237,0.12)' }]}>
+                <Feather name={icon} size={14} color={on ? colors.violet : colors.textSecondary} />
                 <Text style={[styles.subTabText, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               </Pressable>
             );
@@ -314,7 +314,7 @@ const getStyles = (colors) => StyleSheet.create({
   trackBadge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
   trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 14, padding: 14, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  trackIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(125,211,252,0.14)', alignItems: 'center', justifyContent: 'center' },
+  trackIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(124,58,237,0.12)', alignItems: 'center', justifyContent: 'center' },
   trackTitle: { color: colors.textPrimary, fontSize: 16 },
   trackSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 17 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -330,7 +330,7 @@ const getStyles = (colors) => StyleSheet.create({
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
   modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
-  tileOn: { backgroundColor: 'rgba(125,211,252,0.15)' },
+  tileOn: { backgroundColor: 'rgba(124,58,237,0.12)' },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },
@@ -343,7 +343,7 @@ const getStyles = (colors) => StyleSheet.create({
   listHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 8 },
   heading: { color: colors.textPrimary, fontSize: 24 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 15 },
-  rank: { width: 28, color: GOLD, fontSize: 15 },
+  rank: { width: 28, color: colors.violet, fontSize: 15, fontWeight: '800' },
   names: { flex: 1, marginLeft: 12, marginRight: 8 },
   symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   symbol: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', flexShrink: 1 },

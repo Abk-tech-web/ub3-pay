@@ -69,12 +69,12 @@ export default function CommunitiesHome({ navigation, header }) {
       {leads === false ? (
         <Pressable onPress={() => navigation.navigate('CommunityCreate')}>
           <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
-            <View style={styles.bannerIcon}><Feather name="users" size={22} color={GOLD} /></View>
+            <View style={styles.bannerIcon}><Feather name="users" size={22} color={colors.violet} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.bannerTitle, serif]}>Lead your own community</Text>
               <Text style={styles.bannerText}>Let people follow your trades and your results.</Text>
             </View>
-            <Feather name="chevron-right" size={22} color={GOLD} />
+            <Feather name="chevron-right" size={22} color={colors.violet} />
           </LinearGradient>
         </Pressable>
       ) : leads ? (
@@ -188,6 +188,6 @@ const getStyles = (colors) => StyleSheet.create({
   joinText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   joined: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   joinedText: { color: colors.violet, fontSize: 13, fontWeight: '800' },
-  own: { color: GOLD, fontSize: 12, fontWeight: '800' },
+  own: { color: colors.violet, fontSize: 12, fontWeight: '800' },
   empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 40, paddingHorizontal: 40, lineHeight: 20 },
 });

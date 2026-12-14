@@ -192,7 +192,7 @@ export default function DexTokenScreen({ route, navigation }) {
             <Text style={[styles.heading, serif]}>Limit orders</Text>
             {orders.slice(0, 8).map((o) => {
               const live = o.status === 'open' || o.status === 'executing';
-              const tone = o.status === 'filled' ? UP : live ? GOLD : colors.textSecondary;
+              const tone = o.status === 'filled' ? UP : live ? colors.violet : colors.textSecondary;
               return (
                 <View key={o.id} style={styles.order}>
                   <View style={{ flex: 1 }}>
@@ -338,7 +338,7 @@ const getStyles = (colors) => StyleSheet.create({
   chartEmpty: { height: 210, alignItems: 'center', justifyContent: 'center' },
   frames: { flexDirection: 'row', marginTop: 8 },
   frame: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  frameOn: { borderBottomColor: GOLD },
+  frameOn: { borderBottomColor: colors.violet },
   frameText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   credit: { color: colors.textSecondary, fontSize: 10, textAlign: 'right', marginTop: 6 },
   dim: { color: colors.textSecondary, fontSize: 12 },
