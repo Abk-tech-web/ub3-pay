@@ -12,10 +12,12 @@ import TradeSheet from '../../components/dex/TradeSheet';
 import Holders from '../../components/dex/Holders';
 import EvmHolders from '../../components/dex/EvmHolders';
 import PnlShare from '../../components/dex/PnlCard';
-import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
+import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
 import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, getLimits, cancelLimit, formatPrice, formatCompact } from '../../services/dexService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const FRAMES = [['1H', 'past hour'], ['1D', 'past day'], ['1W', 'past week'], ['1M', 'past month']];
 
@@ -144,8 +146,6 @@ export default function DexTokenScreen({ route, navigation }) {
               </>
             )}
           </View>
-          <View style={styles.ruleThick} />
-          <View style={styles.ruleThin} />
         </LinearGradient>
 
         <View style={styles.chartArea}>
@@ -324,14 +324,12 @@ export default function DexTokenScreen({ route, navigation }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { paddingHorizontal: 20, paddingBottom: 0, overflow: 'hidden' },
-  ruleThick: { height: 2, backgroundColor: GOLD, marginTop: 22, marginHorizontal: -20, opacity: 0.9 },
-  ruleThin: { height: StyleSheet.hairlineWidth * 2, backgroundColor: GOLD, marginTop: 3, marginHorizontal: -20, opacity: 0.55 },
+  hero: { paddingHorizontal: 20, paddingBottom: 18, overflow: 'hidden', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   symbol: { color: '#fff', fontSize: 21 },
   name: { color: 'rgba(255,255,255,0.68)', fontSize: 12 },
-  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 3, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: GOLD },
+  copy: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
   copyText: { color: GOLD, fontSize: 11, fontWeight: '700' },
   price: { color: '#fff', fontSize: 50, marginTop: 24, letterSpacing: -0.5 },
   changeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
@@ -344,7 +342,7 @@ const getStyles = (colors) => StyleSheet.create({
   frameText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   credit: { color: colors.textSecondary, fontSize: 10, textAlign: 'right', marginTop: 6 },
   dim: { color: colors.textSecondary, fontSize: 12 },
-  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 4, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: GOLD },
+  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   holdingTop: { flexDirection: 'row', alignItems: 'center' },
   pnlRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pnlValue: { fontSize: 16, fontWeight: '900', marginTop: 3 },
@@ -356,7 +354,7 @@ const getStyles = (colors) => StyleSheet.create({
   holdingValue: { color: colors.textPrimary, fontSize: 17 },
   section: { paddingHorizontal: 20, marginTop: 24 },
   heading: { color: colors.textPrimary, fontSize: 22, marginBottom: 6 },
-  stats: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: GOLD },
+  stats: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   stat: { flexDirection: 'row', alignItems: 'baseline', paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   statLabel: { color: colors.textSecondary, fontSize: 13 },
   leader: { flex: 1, marginHorizontal: 8, height: 1, borderBottomWidth: 1, borderStyle: 'dotted', borderBottomColor: colors.border },
@@ -365,13 +363,13 @@ const getStyles = (colors) => StyleSheet.create({
   checkText: { flex: 1, color: colors.textPrimary, fontSize: 13, lineHeight: 19 },
   quickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   quickLabel: { width: 36, color: colors.textSecondary, fontSize: 13, fontWeight: '800' },
-  quickChip: { flex: 1, height: 38, borderRadius: 4, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  quickChip: { flex: 1, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   quickText: { fontSize: 14, fontWeight: '900' },
   order: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   orderTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '800' },
   orderStatus: { fontSize: 12, fontWeight: '800' },
   cancel: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   bar: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.bg },
-  action: { flex: 1, height: 54, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  action: { flex: 1, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   actionText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.4 },
 });

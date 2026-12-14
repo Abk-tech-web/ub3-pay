@@ -7,9 +7,11 @@ import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
-import { Coin, INK, GOLD, serif, UP, DOWN } from '../../components/dex/kit';
+import { Coin, INK, GOLD, UP, DOWN } from '../../components/dex/kit';
 import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, checkConnection, getConnection, trackerError } from '../../services/trackerService';
 import { ago } from '../../services/communityService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const KIND = {
   buy: { icon: 'arrow-down-left', color: UP, label: 'Buy' },
@@ -281,7 +283,7 @@ export default function TrackerScreen({ navigation }) {
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 30, marginTop: 18 },
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20, marginTop: 8 },
   seg: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, backgroundColor: colors.bgCard, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.border },

@@ -10,15 +10,17 @@ import PinGate from '../PinGate';
 import ProcessingOverlay from '../ProcessingOverlay';
 import { quoteDex, executeDex, createLimit, formatPrice } from '../../services/dexService';
 import { useImportedWallet } from '../../services/importedWallet';
-import { Coin, serif, num, UP, DOWN, GOLD } from './kit';
+import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const PAY = ['SOL', 'USDC', 'USDT'];
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']];
 const PIN_CODES = ['PIN_INVALID', 'PIN_LOCKED', 'PIN_NOT_SET', 'PIN_REQUIRED'];
 const GAS = 0.0045; // SOL kept back for network costs when using Max
-const BUY_DROPS = [[-5, '-5%'], [-10, '-10%'], [-20, '-20%'], [-30, '-30%']];
-const SELL_RISES = [[10, '+10%'], [25, '+25%'], [50, '+50%'], [100, '+100%']];
+const BUY_DROPS = [[-5, '-5%'], [-10, '-10%'], [-20, '-20%'], [-30, '-30%'], [-50, '-50%']];
+const SELL_RISES = [[10, '+10%'], [25, '+25%'], [50, '+50%'], [100, '2\u00D7'], [200, '3\u00D7'], [400, '5\u00D7'], [900, '10\u00D7']];
 const DAYS = [[1, '1 day'], [7, '7 days'], [30, '30 days']];
 const STABLES = ['USDC', 'USDT'];
 const MESSAGES = {
@@ -69,9 +71,9 @@ function QuoteTimer({ expiresAt, color, track }) {
 function Card({ p, active, children, style }) {
   const a = useRef(new Animated.Value(active ? 1 : 0)).current;
   useEffect(() => { Animated.timing(a, { toValue: active ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [active]);
-  const borderColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyEdge, '#E8D9B0'] });
-  const backgroundColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyFill, 'rgba(232,217,176,0.08)'] });
-  return <Animated.View style={[{ borderWidth: 1, borderRadius: 16, padding: 16, marginTop: 10 }, { borderColor, backgroundColor }, style]}>{children}</Animated.View>;
+  const borderColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyEdge, '#7DD3FC'] });
+  const backgroundColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyFill, 'rgba(125,211,252,0.08)'] });
+  return <Animated.View style={[{ borderWidth: 1, borderRadius: 24, padding: 16, marginTop: 10 }, { borderColor, backgroundColor }, style]}>{children}</Animated.View>;
 }
 
 // Blinking cursor shown on the field that is being typed into.
@@ -83,6 +85,30 @@ function Caret({ color }) {
     return () => l.stop();
   }, []);
   return <Animated.View style={{ width: 2, height: 30, marginLeft: 3, backgroundColor: color, opacity: o, borderRadius: 1 }} />;
+}
+
+// One key of the trading keypad: springs down when pressed, flashes the accent colour, long-press on delete clears the field.
+function Key({ k, onPress, onLong, p }) {
+  const sc = useRef(new Animated.Value(1)).current;
+  const fl = useRef(new Animated.Value(0)).current;
+  const down = () => {
+    Animated.spring(sc, { toValue: 0.9, speed: 60, bounciness: 0, useNativeDriver: true }).start();
+    Animated.timing(fl, { toValue: 1, duration: 60, useNativeDriver: false }).start();
+  };
+  const up = () => {
+    Animated.spring(sc, { toValue: 1, speed: 30, bounciness: 9, useNativeDriver: true }).start();
+    Animated.timing(fl, { toValue: 0, duration: 260, useNativeDriver: false }).start();
+  };
+  const bg = fl.interpolate({ inputRange: [0, 1], outputRange: [k === 'del' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.07)', 'rgba(125,211,252,0.32)'] });
+  return (
+    <Pressable onPress={() => onPress(k)} onLongPress={k === 'del' ? onLong : undefined} onPressIn={down} onPressOut={up} style={{ flex: 1, margin: 4 }}>
+      <Animated.View style={{ transform: [{ scale: sc }] }}>
+        <Animated.View style={{ height: 54, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>
+          {k === 'del' ? <Feather name="delete" size={22} color={p.sub} /> : <Text style={{ color: p.text, fontSize: 26, fontWeight: '700' }}>{k}</Text>}
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
 }
 
 // Content slides up and fades in when the key changes (tab switch, new screen).
@@ -117,6 +143,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const [lAll, setLAll] = useState(false);
   const [days, setDays] = useState(7);
   const [field, setField] = useState('target');
+  const [lPct, setLPct] = useState('');
   const [accepted, setAccepted] = useState(false);
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -160,7 +187,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     if (!visible) return;
     clear();
     setAmount(''); setUsdAmt(0); setSellAll(false); setReceipt(null); setPlaced(null); setMode('market');
-    setLTarget(''); setLAmount(''); setLAll(false); setField('target'); setError('');
+    setLTarget(''); setLPct(''); setLAmount(''); setLAll(false); setField('target'); setError('');
     setPaySym((s) => (PAYS.indexOf(s) >= 0 ? s : PAYS[0]));
     if (preset && preset.side === side) {
       if (preset.usd) { setPaySym(payFor(preset.usd)); setUsdAmt(preset.usd); setRound(1); }
@@ -202,13 +229,15 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const press = (k) => {
     Vibration.vibrate(8);
     const isTarget = limitMode && field === 'target';
-    const cur = limitMode ? (isTarget ? lTarget : lAll ? '' : lAmount) : (sellAll || usdAmt ? '' : amount);
+    const isPct = limitMode && field === 'pct';
+    const cur = limitMode ? (isPct ? lPct : isTarget ? lTarget : lAll ? '' : lAmount) : (sellAll || usdAmt ? '' : amount);
     let next;
-    if (k === 'del') next = cur.slice(0, -1);
+    if (k === 'clear') next = '';
+    else if (k === 'del') next = cur.slice(0, -1);
     else if (k === '.') { if (cur.indexOf('.') >= 0) return; next = (cur || '0') + '.'; }
     else { if (cur.replace('.', '').length >= 14) return; next = cur === '0' ? k : cur + k; }
     if (!limitMode) return edit(next);
-    if (isTarget) setLTarget(next); else { setLAll(false); setLAmount(next); }
+    if (isPct) { setLPct(next); applyPct(next); } else if (isTarget) setLTarget(next); else { setLAll(false); setLAmount(next); }
     setError('');
   };
 
@@ -225,7 +254,15 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   };
 
   const quick = (usd) => { Vibration.vibrate(8); clear(); setSellAll(false); setAmount(''); setPaySym(payFor(usd)); setUsdAmt(usd); setRound(1); };
-  const aim = (pctMove) => { Vibration.vibrate(8); if (price > 0) setLTarget(String(Number((price * (1 + pctMove / 100)).toPrecision(5)))); setField('target'); setError(''); };
+  const aim = (pctMove) => { Vibration.vibrate(8); setLPct(''); if (price > 0) setLTarget(String(Number((price * (1 + pctMove / 100)).toPrecision(5)))); setField('target'); setError(''); };
+  // Custom change typed by the person: how far the price must fall (buy) or rise (sell).
+  const applyPct = (str) => {
+    const n = parseFloat(str) || 0;
+    if (!(price > 0) || !(n > 0)) { setLTarget(''); return; }
+    const v = buying ? price * (1 - Math.min(n, 99.9) / 100) : price * (1 + n / 100);
+    setLTarget(String(Number(v.toPrecision(5))));
+  };
+  const custom = () => { Vibration.vibrate(8); setField('pct'); setLPct(''); setLTarget(''); setError(''); };
 
   // Dex trades go straight through. If the server is set to ask for a PIN, the PIN box opens as a fallback.
   const finish = async (fn) => {
@@ -293,15 +330,25 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     </View>
   );
 
+  const moves = (items, onPress) => (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.moveRow}>
+      {items.map(([k, l]) => (
+        <Pressable key={String(k)} onPress={() => onPress(k)} style={({ pressed }) => [styles.pchip, pressed && { transform: [{ scale: 0.94 }] }]}>
+          <Text style={styles.qchipText}>{l}</Text>
+        </Pressable>
+      ))}
+      <Pressable onPress={custom} style={({ pressed }) => [styles.pchip, field === 'pct' && styles.qchipOn, pressed && { transform: [{ scale: 0.94 }] }]}>
+        <Feather name="edit-3" size={13} color={field === 'pct' ? '#7DD3FC' : p.text} />
+        <Text style={[styles.qchipText, field === 'pct' && { color: '#7DD3FC' }]}>Custom</Text>
+      </Pressable>
+    </ScrollView>
+  );
+
   const keypad = (
-    <View style={{ marginTop: 10 }}>
-      {KEYS.map((r) => (
-        <View key={r.join('')} style={styles.keyRow}>
-          {r.map((k) => (
-            <Pressable key={k} onPress={() => press(k)} style={({ pressed }) => [styles.key, pressed && { backgroundColor: p.keyEdge, transform: [{ scale: 0.94 }] }]}>
-              {k === 'del' ? <Feather name="delete" size={21} color={p.text} /> : <Text style={[styles.keyText, serif]}>{k}</Text>}
-            </Pressable>
-          ))}
+    <View style={{ marginTop: 8 }}>
+      {KEYS.map((row) => (
+        <View key={row.join('')} style={styles.keyRow}>
+          {row.map((k) => <Key key={k} k={k} p={p} onPress={press} onLong={() => press('clear')} />)}
         </View>
       ))}
     </View>
@@ -414,7 +461,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       </View>
     );
   } else if (limitMode) {
-    const targetOn = field === 'target';
+    const targetOn = field !== 'amount';
     body = (
       <View>
         {head}
@@ -428,7 +475,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
               </View>
               <View style={styles.valueRow}>
                 <Text style={[styles.fieldValue, serif, !lTarget && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lTarget ? '$' + lTarget : '$0.00'}</Text>
-                {targetOn ? <Caret color={GOLD} /> : null}
+                {field === 'target' ? <Caret color={GOLD} /> : null}
                 <View style={{ flex: 1 }} />
                 {dropPct != null ? (
                   <View style={[styles.pill, { backgroundColor: dropPct >= 0 ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
@@ -437,7 +484,17 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
                 ) : null}
               </View>
             </Pressable>
-            {chips(buying ? BUY_DROPS : SELL_RISES, aim, null)}
+            {moves(buying ? BUY_DROPS : SELL_RISES, aim)}
+            {field === 'pct' ? (
+              <View style={styles.customRow}>
+                <Text style={styles.dim}>{buying ? 'Price falls by' : 'Price rises by'}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={[styles.customValue, !lPct && { color: p.sub }]}>{lPct || '0'}</Text>
+                  <Caret color={GOLD} />
+                  <Text style={styles.customValue}>%</Text>
+                </View>
+              </View>
+            ) : null}
           </Card>
           <Card p={p} active={!targetOn}>
             <Pressable onPress={() => setField('amount')}>
@@ -497,7 +554,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
             <View style={styles.midRow}>
               <View style={styles.hairFlex} />
-              <View style={[styles.arrow, { borderColor: GOLD }]}><Feather name="arrow-down" size={15} color={GOLD} /></View>
+              <View style={[styles.arrow, { borderColor: 'rgba(255,255,255,0.16)' }]}><Feather name="arrow-down" size={15} color={GOLD} /></View>
               <View style={styles.hairFlex} />
             </View>
             <View style={styles.cardHead}><Text style={styles.dim}>You get, about</Text><Text style={styles.dim}>{usdOut}</Text></View>
@@ -553,24 +610,28 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
 const getStyles = (p) => StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.7)', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '95%', backgroundColor: p.sheetBottom, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 2, borderWidth: 1, borderColor: p.sheetEdge, borderTopColor: '#E8D9B0' },
+  sheet: { maxHeight: '95%', backgroundColor: p.sheetBottom, borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderColor: p.sheetEdge, borderBottomWidth: 0 },
   grabber: { alignSelf: 'center', width: 42, height: 4, borderRadius: 2, backgroundColor: p.keyEdge, marginTop: 10, marginBottom: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   title: { color: p.text, fontSize: 22 },
   close: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: p.keyEdge, marginTop: 10 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: '#E8D9B0' },
+  tabOn: { borderBottomColor: '#7DD3FC' },
   tabText: { color: p.sub, fontSize: 14, fontWeight: '800' },
   amount: { color: p.text, fontSize: 32, textAlign: 'right' },
   dim: { color: p.sub, fontSize: 12 },
   chipRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  qchip: { flex: 1, height: 36, borderRadius: 10, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.02)' },
-  qchipOn: { borderColor: '#E8D9B0', backgroundColor: 'rgba(232,217,176,0.1)' },
+  qchip: { flex: 1, height: 38, borderRadius: 999, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },
+  qchipOn: { borderColor: '#7DD3FC', backgroundColor: 'rgba(125,211,252,0.14)' },
+  pchip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: p.keyEdge, backgroundColor: 'rgba(255,255,255,0.04)' },
+  moveRow: { gap: 8, paddingTop: 12, paddingRight: 6 },
+  customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.keyEdge },
+  customValue: { color: p.text, fontSize: 22, fontWeight: '800' },
   qchipText: { color: p.text, fontSize: 13, fontWeight: '800' },
   payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
-  segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 12, padding: 3 },
-  segItem: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 9 },
+  segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 18, padding: 3 },
+  segItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 15 },
   segText: { color: p.sub, fontSize: 12, fontWeight: '800' },
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
@@ -587,9 +648,8 @@ const getStyles = (p) => StyleSheet.create({
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5, gap: 10 },
   lineValue: { color: p.text, fontSize: 14, fontWeight: '800', flexShrink: 1, textAlign: 'right' },
   keyRow: { flexDirection: 'row' },
-  key: { flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   keyText: { color: p.text, fontSize: 24 },
-  button: { height: 58, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 58, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 0.4 },
   seal: { width: 68, height: 68, borderRadius: 34, borderWidth: 1.5, borderColor: p.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   received: { color: p.text, fontSize: 30, marginTop: 4, marginBottom: 8 },

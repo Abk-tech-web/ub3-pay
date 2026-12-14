@@ -2,8 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { serif } from './kit';
 import { getEvmHolders } from '../../services/dexService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const EXPLORER = { base: 'https://basescan.org/address/', bsc: 'https://bscscan.com/address/' };
 const short = (a) => a.slice(0, 6) + '...' + a.slice(-4);
@@ -65,7 +66,7 @@ const styles = (colors) => StyleSheet.create({
   big: { color: colors.textPrimary, fontSize: 26, fontWeight: '800' },
   muted: { color: colors.textSecondary, fontSize: 13, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  rank: { width: 24, color: '#E8D9B0', fontWeight: '700' },
+  rank: { width: 24, color: '#7DD3FC', fontWeight: '700' },
   addr: { color: colors.textPrimary, fontWeight: '700', fontSize: 14 },
   pct: { color: colors.textPrimary, fontWeight: '800', fontSize: 14 },
 });

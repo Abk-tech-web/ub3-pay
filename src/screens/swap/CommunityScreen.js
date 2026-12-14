@@ -8,9 +8,11 @@ import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import Verified, { Avatar } from '../../components/dex/Verified';
-import { Coin, INK, GOLD, serif, UP, DOWN, pct } from '../../components/dex/kit';
+import { Coin, INK, GOLD, UP, DOWN, pct } from '../../components/dex/kit';
 import { followMember, trackerError } from '../../services/trackerService';
 import { getCommunity, joinCommunity, leaveCommunity, saveCommunity, getCommunityMembers, ago, errorText, created } from '../../services/communityService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const PERIODS = [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All time']];
 const DELAYS = [[0, 'Live'], [5, '5 min'], [15, '15 min'], [60, '1 hour']];
@@ -252,7 +254,7 @@ const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: 20, paddingBottom: 22, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
   heroTop: { flexDirection: 'row', alignItems: 'center' },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   who: { flexDirection: 'row', alignItems: 'center', marginTop: 18 },
   title: { color: '#fff', fontSize: 25 },
   heroSub: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 4 },
@@ -261,8 +263,8 @@ const getStyles = (colors) => StyleSheet.create({
   membersText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   bio: { color: 'rgba(255,255,255,0.85)', fontSize: 14, lineHeight: 20, marginTop: 14 },
   joinBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, backgroundColor: colors.violet, marginTop: 18 },
-  joinedBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)' },
-  trackBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)', marginTop: 10 },
+  joinedBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  trackBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', marginTop: 10 },
   trackText: { color: GOLD, fontSize: 14, fontWeight: '800' },
   trackSmall: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.violet },
   trackSmallText: { color: colors.violet, fontSize: 12, fontWeight: '800' },

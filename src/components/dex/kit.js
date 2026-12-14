@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { serifFont } from '../PinParts';
 
 export const INK = ['#140A30', '#2A1268', '#3B1A8C'];
-export const GOLD = '#E8D9B0';
+export const GOLD = '#7DD3FC';
 export const serif = serifFont;
 export const UP = '#10B981';
 export const DOWN = '#F43F5E';

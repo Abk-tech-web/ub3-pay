@@ -6,9 +6,11 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { Glow } from '../PinParts';
-import { Coin, INK, GOLD, serif, num, UP, DOWN } from './kit';
+import { Coin, INK, GOLD, num, UP, DOWN } from './kit';
 
-const SLICES = ['#A78BFA', '#E8D9B0', '#34D399', '#FB7185', '#60A5FA', '#94A3B8'];
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
+
+const SLICES = ['#A78BFA', '#7DD3FC', '#34D399', '#FB7185', '#60A5FA', '#94A3B8'];
 const SORTS = [['value', 'Value', 'layers'], ['profit', 'Best', 'trending-up'], ['loss', 'Worst', 'trending-down']];
 
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -190,16 +192,16 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
 }
 
 const getStyles = (colors) => StyleSheet.create({
-  hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 4, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: GOLD },
+  hero: { marginHorizontal: 20, marginTop: 16, borderRadius: 28, padding: 22, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   rings: { position: 'absolute', top: 0, right: 0 },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
-  walletBadge: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  walletBadge: { width: 42, height: 42, borderRadius: 16, backgroundColor: 'rgba(125,211,252,0.16)', alignItems: 'center', justifyContent: 'center' },
   heroTitle: { color: '#fff', fontSize: 19, fontWeight: '800' },
   heroSmall: { color: 'rgba(255,255,255,0.65)', fontSize: 12, marginTop: 2 },
   walletRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  walletBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 3, borderWidth: 1, borderColor: GOLD },
+  walletBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
   walletBtnText: { color: GOLD, fontSize: 12, fontWeight: '800' },
-  addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)' },
+  addr: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
   addrText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700' },
   heroLabel: { color: GOLD, fontSize: 13 },
   heroValue: { color: '#fff', fontSize: 52, marginTop: 6, letterSpacing: -0.5 },
@@ -216,10 +218,10 @@ const getStyles = (colors) => StyleSheet.create({
   heading: { color: colors.textPrimary, fontSize: 21 },
   count: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
   sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
-  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 4, borderWidth: 1, borderColor: colors.border },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
   sortOn: { backgroundColor: colors.violet, borderColor: colors.violet },
   sortText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 4, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
   symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   symbol: { color: colors.textPrimary, fontSize: 17, fontWeight: '900', flexShrink: 1 },
@@ -233,9 +235,9 @@ const getStyles = (colors) => StyleSheet.create({
   more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   moreText: { color: colors.violet, fontSize: 12, fontWeight: '800' },
   emptyWrap: { alignItems: 'center', paddingTop: 40, paddingHorizontal: 36, paddingBottom: 40 },
-  emptyIcon: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  emptyIcon: { width: 72, height: 72, borderRadius: 36, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: colors.textPrimary, fontSize: 26, marginTop: 18, textAlign: 'center' },
   empty: { color: colors.textSecondary, textAlign: 'center', marginTop: 10, lineHeight: 20 },
-  cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, height: 50, paddingHorizontal: 26, borderRadius: 6, backgroundColor: colors.violet },
+  cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22, height: 52, paddingHorizontal: 26, borderRadius: 26, backgroundColor: colors.violet },
   ctaText: { color: '#fff', fontSize: 14, fontWeight: '800' },
 });

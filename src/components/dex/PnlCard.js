@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', marginTop: 34 },
   stat: { flex: 1 },
   value: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 4 },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 30, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(232,217,176,0.22)' },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 30, paddingTop: 16, borderTopWidth: 1, borderTopColor: 'rgba(125,211,252,0.22)' },
   controls: { marginTop: 14, gap: 12 },
   switch: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderRadius: 20, padding: 3 },
   switchItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 17 },
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   logoPlate: { width: 28, height: 28, borderRadius: 9, backgroundColor: '#fff', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   logo: { width: 28, height: 28 },
   brandText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 0.3 },
-  plate: { backgroundColor: '#000', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(232,217,176,0.35)', paddingHorizontal: 6, paddingVertical: 2 },
+  plate: { backgroundColor: '#000', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 6, paddingVertical: 2 },
   plateImg: { width: 78, height: 36 },
   note: { fontSize: 12, marginTop: 8, textAlign: 'center' },
 });

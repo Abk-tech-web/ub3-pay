@@ -6,8 +6,10 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import Verified from '../../components/dex/Verified';
-import { INK, GOLD, serif } from '../../components/dex/kit';
+import { INK, GOLD } from '../../components/dex/kit';
 import { createCommunity, errorText } from '../../services/communityService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 export default function CommunityCreateScreen({ navigation }) {
   const { colors } = useTheme();
@@ -83,7 +85,7 @@ export default function CommunityCreateScreen({ navigation }) {
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 30, marginTop: 18 },
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20, marginTop: 8 },
   body: { padding: 20 },

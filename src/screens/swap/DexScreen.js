@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, StyleSheet } from 'react-native';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, Animated, Easing, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -12,11 +12,45 @@ import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
 import ImportWallet from '../../components/dex/ImportWallet';
 import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
-import { Coin, INK, GOLD, serif, num, pct, UP, DOWN } from '../../components/dex/kit';
+import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
 
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
+
+// UB3 Exchange wordmark: letters rise in once, a live dot keeps pulsing.
+function Wordmark({ styles }) {
+  const a = useRef(new Animated.Value(0)).current;
+  const b = useRef(new Animated.Value(0)).current;
+  const live = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.stagger(140, [
+      Animated.timing(a, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(b, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+    const l = Animated.loop(Animated.timing(live, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+    l.start();
+    return () => l.stop();
+  }, []);
+  const rise = (v) => ({ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] });
+  return (
+    <View>
+      <View style={styles.wordmark}>
+        <Animated.Text style={[styles.wmUb, rise(a)]}>UB3</Animated.Text>
+        <Animated.Text style={[styles.wmEx, rise(b)]}>Exchange</Animated.Text>
+      </View>
+      <Animated.View style={[styles.livePill, { opacity: b }]}>
+        <View style={styles.liveDotWrap}>
+          <Animated.View style={[styles.liveRing, { opacity: live.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: live.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }]} />
+          <View style={styles.liveDot} />
+        </View>
+        <Text style={styles.liveText}>Markets live</Text>
+      </Animated.View>
+    </View>
+  );
+}
+
 const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
-const TABS = [['trending', 'Trending', 'zap', '#E8D9B0'], ['gainers', 'Top gainers', 'trending-up', '#10B981'], ['losers', 'Top losers', 'trending-down', '#F43F5E']];
+const TABS = [['trending', 'Trending', 'zap', '#7DD3FC'], ['gainers', 'Top gainers', 'trending-up', '#10B981'], ['losers', 'Top losers', 'trending-down', '#F43F5E']];
 const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Token wallet', 'Your tokens', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
 
 // last lists seen, so a chain opens instantly while a fresh copy loads
@@ -124,8 +158,7 @@ export default function DexScreen({ navigation }) {
         {MODES.map(([k, label, caption, icon], i) => {
           const on = mode === k;
           return (
-            <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={[styles.tile, i > 0 && styles.tileDiv]}>
-              <View style={[styles.tileRule, on && { backgroundColor: GOLD }]} />
+            <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={({ pressed }) => [styles.tile, on && styles.tileOn, pressed && { transform: [{ scale: 0.96 }] }]}>
               {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? GOLD : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? GOLD : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               <Text style={[styles.tileCaption, on && { color: GOLD }]} numberOfLines={1}>{caption}</Text>
@@ -151,7 +184,7 @@ export default function DexScreen({ navigation }) {
           {TABS.map(([k, label, icon, tone]) => {
             const on = tab === k;
             return (
-              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { borderBottomColor: GOLD }]}>
+              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { backgroundColor: 'rgba(125,211,252,0.15)' }]}>
                 <Feather name={icon} size={14} color={on ? GOLD : colors.textSecondary} />
                 <Text style={[styles.subTabText, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               </Pressable>
@@ -172,16 +205,7 @@ export default function DexScreen({ navigation }) {
             <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           ) : null}
           <View>
-            <View style={styles.wordmark}>
-              <Text style={[styles.wmUb, serif]}>UB3</Text>
-              <View style={styles.wmBar} />
-              <Text style={[styles.wmEx, serif]}>Exchange</Text>
-            </View>
-            <View style={styles.ornament}>
-              <View style={[styles.orLine, { width: 30 }]} />
-              <View style={styles.orGem} />
-              <View style={[styles.orLine, { width: 110, opacity: 0.45 }]} />
-            </View>
+            <Wordmark styles={styles} />
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallet' : commMode ? 'Follow traders and copy their ideas' : SUBTITLE[chain]}</Text>
           </View>
         </View>
@@ -206,9 +230,7 @@ export default function DexScreen({ navigation }) {
             </Pressable>
           ))}
         </View>
-        <View style={styles.ruleThick} />
-        <View style={styles.ruleThin} />
-      </LinearGradient>
+                      </LinearGradient>
       ) : (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHeroSlim" size={260} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
@@ -219,9 +241,7 @@ export default function DexScreen({ navigation }) {
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallets' : 'Follow traders and copy their ideas'}</Text>
           </View>
         </View>
-        <View style={styles.ruleThick} />
-        <View style={styles.ruleThin} />
-      </LinearGradient>
+                      </LinearGradient>
       )}
 
       {commMode ? (
@@ -282,45 +302,41 @@ export default function DexScreen({ navigation }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { paddingHorizontal: 20, paddingBottom: 0, overflow: 'hidden' },
-  ruleThick: { height: 2, backgroundColor: GOLD, marginTop: 14, marginHorizontal: -20, opacity: 0.9 },
-  ruleThin: { height: StyleSheet.hairlineWidth * 2, backgroundColor: GOLD, marginTop: 3, marginHorizontal: -20, opacity: 0.55 },
-  wordmark: { flexDirection: 'row', alignItems: 'center' },
-  wmUb: { color: GOLD, fontSize: 38, fontWeight: '800', letterSpacing: 2 },
-  wmBar: { width: 1.5, height: 30, backgroundColor: GOLD, opacity: 0.7, marginHorizontal: 12, transform: [{ rotate: '14deg' }] },
-  wmEx: { color: '#fff', fontSize: 29, fontStyle: 'italic', letterSpacing: 0.4 },
-  ornament: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  orLine: { height: 1, backgroundColor: GOLD },
-  orGem: { width: 7, height: 7, backgroundColor: GOLD, transform: [{ rotate: '45deg' }], marginHorizontal: 8 },
-  bell: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  hero: { paddingHorizontal: 20, paddingBottom: 18, overflow: 'hidden', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  wordmark: { flexDirection: 'row', alignItems: 'flex-end' },
+  livePill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, marginTop: 8, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
+  liveDotWrap: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#34D399' },
+  liveRing: { position: 'absolute', width: 7, height: 7, borderRadius: 4, backgroundColor: '#34D399' },
+  liveText: { color: 'rgba(255,255,255,0.85)', fontSize: 11.5, fontWeight: '700' },
+  wmUb: { color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: -1.5 },
+  wmEx: { color: '#7DD3FC', fontSize: 40, fontWeight: '300', letterSpacing: -1, marginLeft: 8 },
   trackBadge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
-  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 14, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: GOLD },
-  trackIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, borderColor: GOLD, alignItems: 'center', justifyContent: 'center' },
+  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 14, padding: 14, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  trackIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(125,211,252,0.14)', alignItems: 'center', justifyContent: 'center' },
   trackTitle: { color: colors.textPrimary, fontSize: 16 },
   trackSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 17 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', alignItems: 'center', justifyContent: 'center' },
+  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 32, letterSpacing: 0.3 },
   slimTitle: { color: '#fff', fontSize: 28, letterSpacing: 0.3 },
   subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 8, letterSpacing: 0.3 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 46, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: 'rgba(232,217,176,0.5)' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 50, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
-  chains: { flexDirection: 'row', gap: 22, marginTop: 6 },
-  chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  chainOn: { borderBottomColor: GOLD },
+  chains: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
+  chainOn: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(125,211,252,0.7)' },
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
-  modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, borderWidth: 1, borderColor: colors.border, borderRadius: 4, backgroundColor: colors.bgCard, overflow: 'hidden' },
-  tile: { flex: 1, alignItems: 'center', paddingTop: 0, paddingBottom: 14, paddingHorizontal: 4 },
-  tileDiv: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
-  tileRule: { alignSelf: 'stretch', height: 2, backgroundColor: 'transparent', marginBottom: 14 },
-  tileOn: {},
+  modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
+  tileOn: { backgroundColor: 'rgba(125,211,252,0.15)' },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
-  tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)' },
-  tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 8 },
+  tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },
   tileCaption: { color: colors.textSecondary, fontSize: 10.5, marginTop: 3, opacity: 0.85 },
-  tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 8 },
-  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 44, borderBottomWidth: 2, borderBottomColor: colors.border },
+  tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 8 },
+  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 999, backgroundColor: 'transparent' },
   subTabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   total: { marginHorizontal: 20, marginTop: 14, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
   totalValue: { color: colors.textPrimary, fontSize: 30, marginTop: 4 },

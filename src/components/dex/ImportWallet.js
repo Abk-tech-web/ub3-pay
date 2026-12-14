@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
-import { View, Text, Pressable, TextInput, Modal, ScrollView, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, Pressable, TextInput, Modal, ScrollView, Keyboard, useWindowDimensions, Platform, StyleSheet } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
-import { GOLD, serif } from './kit';
+import { GOLD } from './kit';
 import { inspect, saveWallet } from '../../services/importedWallet';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const WHY = {
   empty: 'Paste your 12 or 24 word phrase, or your private key.',
@@ -14,6 +16,14 @@ const WHY = {
 
 export default function ImportWallet({ visible, onClose, onDone }) {
   const { colors } = useTheme();
+  const win = useWindowDimensions();
+  const [kb, setKb] = useState(0);
+  // The sheet lifts above the keyboard so the box you type in is never covered.
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKb(e.endCoordinates ? e.endCoordinates.height : 0));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const s = styles(colors);
   const [text, setText] = useState('');
   const [found, setFound] = useState(null);
@@ -25,6 +35,7 @@ export default function ImportWallet({ visible, onClose, onDone }) {
   const close = () => { reset(); onClose(); };
 
   const read = async (p) => {
+    Keyboard.dismiss();
     setErr(''); setBusy(true);
     try { setFound(await inspect(text, p)); } catch (e) { setFound(null); setErr(WHY[e.message] || 'Could not read that. Check it and try again.'); }
     setBusy(false);
@@ -37,8 +48,8 @@ export default function ImportWallet({ visible, onClose, onDone }) {
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.shade}>
-        <View style={s.sheet}>
+      <View style={s.shade}>
+        <View style={[s.sheet, { marginBottom: kb, maxHeight: Math.max(260, win.height - kb - 40) }]}>
           <View style={s.top}>
             <Text style={[s.title, serif]}>Use your own wallet</Text>
             <Pressable onPress={close} hitSlop={12}><Feather name="x" size={20} color={colors.textSecondary} /></Pressable>
@@ -63,7 +74,7 @@ export default function ImportWallet({ visible, onClose, onDone }) {
                   spellCheck={false}
                   autoComplete="off"
                   importantForAutofill="no"
-                  style={s.input}
+                  style={[s.input, kb > 0 && { minHeight: 84 }]}
                 />
                 {err ? <Text style={s.err}>{err}</Text> : null}
                 <View style={s.row}>
@@ -95,30 +106,30 @@ export default function ImportWallet({ visible, onClose, onDone }) {
             )}
           </ScrollView>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
 
 const styles = (c) => StyleSheet.create({
   shade: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: c.bgCard || '#14110d', borderTopLeftRadius: 6, borderTopRightRadius: 6, borderTopWidth: 1, borderColor: GOLD, padding: 20, paddingBottom: 28, maxHeight: '90%' },
+  sheet: { backgroundColor: c.bgCard || '#14110d', borderTopLeftRadius: 32, borderTopRightRadius: 32, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', borderBottomWidth: 0, padding: 20, paddingBottom: 24 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   title: { color: c.textPrimary, fontSize: 21, fontWeight: '800' },
-  note: { flexDirection: 'row', gap: 10, padding: 12, borderWidth: 1, borderColor: 'rgba(232,217,176,0.4)', borderRadius: 3 },
+  note: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: 'rgba(125,211,252,0.1)' },
   noteText: { flex: 1, color: c.textPrimary, fontSize: 13, lineHeight: 19 },
   small: { color: c.textPrimarySecondary, fontSize: 12, lineHeight: 18, marginTop: 10 },
-  input: { marginTop: 14, minHeight: 110, textAlignVertical: 'top', color: c.textPrimary, fontSize: 15, padding: 14, borderWidth: 1, borderColor: c.border, borderRadius: 3 },
+  input: { marginTop: 14, minHeight: 110, textAlignVertical: 'top', color: c.textPrimary, fontSize: 15, padding: 16, borderWidth: 1, borderColor: c.border, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.04)' },
   err: { color: '#FB7185', fontSize: 13, marginTop: 10, lineHeight: 18 },
   row: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  ghost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 18, height: 50, borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)', borderRadius: 3 },
+  ghost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 20, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.1)' },
   ghostText: { color: GOLD, fontWeight: '800', fontSize: 14 },
-  btn: { flex: 1, height: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: GOLD, borderRadius: 3 },
+  btn: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: GOLD, borderRadius: 26 },
   btnText: { color: '#14110d', fontWeight: '900', fontSize: 15 },
   label: { color: GOLD, fontSize: 13, marginTop: 16 },
-  addrBox: { marginTop: 8, padding: 14, borderWidth: 1, borderColor: GOLD, borderRadius: 3 },
+  addrBox: { marginTop: 8, padding: 16, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.06)' },
   addr: { color: c.textPrimary, fontSize: 14, fontWeight: '700' },
   link: { color: GOLD, fontSize: 13, fontWeight: '700' },
-  warn: { marginTop: 14, padding: 12, borderRadius: 3, backgroundColor: 'rgba(251,113,133,0.1)' },
+  warn: { marginTop: 14, padding: 14, borderRadius: 18, backgroundColor: 'rgba(251,113,133,0.1)' },
   warnText: { color: c.textPrimary, fontSize: 12, lineHeight: 18 },
 });

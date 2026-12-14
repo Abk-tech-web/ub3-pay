@@ -5,8 +5,10 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../UB3Loader';
 import Verified, { Avatar } from './Verified';
-import { INK, GOLD, serif, UP, DOWN, pct } from './kit';
+import { INK, GOLD, UP, DOWN, pct } from './kit';
 import { exploreCommunities, myCommunities, joinCommunity, errorText, created } from '../../services/communityService';
+
+const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
 const SORTS = [['top', 'Top returns', 'award'], ['popular', 'Popular', 'users'], ['new', 'New', 'star']];
 const PERIODS = [['week', 'Weekly'], ['month', 'Monthly'], ['all', 'All time']];
@@ -160,8 +162,8 @@ export default function CommunitiesHome({ navigation, header }) {
 }
 
 const getStyles = (colors) => StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 16, padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(232,217,176,0.3)' },
-  bannerIcon: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(232,217,176,0.5)', alignItems: 'center', justifyContent: 'center' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 20, marginTop: 16, padding: 18, borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
+  bannerIcon: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   bannerTitle: { color: '#fff', fontSize: 19 },
   bannerText: { color: 'rgba(255,255,255,0.7)', fontSize: 12, marginTop: 3 },
   mineBar: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginTop: 16, padding: 12, borderRadius: 20, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
