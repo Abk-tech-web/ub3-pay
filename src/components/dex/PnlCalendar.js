@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Animated, Easing, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Animated, Easing, Modal, ScrollView, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { UP, DOWN } from './kit';
@@ -176,3 +177,47 @@ const getStyles = (colors) => StyleSheet.create({
   detailNote: { color: colors.textSecondary, fontSize: 12, marginTop: 4, lineHeight: 17 },
   foot: { color: colors.textSecondary, fontSize: 11.5, lineHeight: 17, marginTop: 12, textAlign: 'center' },
 });
+
+// Header button: calendar icon with this month's result under it. Opens the full calendar.
+export function CalendarButton({ stamp }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(false);
+  const [total, setTotal] = useState(null);
+  const sc = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    const d = new Date();
+    let alive = true;
+    getCalendar(d.getFullYear() + '-' + pad(d.getMonth() + 1)).then((r) => { if (alive) setTotal(r.total); }).catch(() => {});
+    return () => { alive = false; };
+  }, [stamp, open]);
+  const has = total && (total.winDays + total.lossDays) > 0;
+  const up = has ? total.pnlUsd >= 0 : true;
+  const tone = has ? (up ? '#34D399' : '#FB7185') : 'rgba(255,255,255,0.75)';
+  const label = has ? (total.pnlUsd < 0 ? '-' : '+') + '$' + Math.abs(total.pnlUsd).toFixed(2) : '$0.00';
+  const press = (v) => Animated.spring(sc, { toValue: v, speed: 40, bounciness: v < 1 ? 0 : 10, useNativeDriver: true }).start();
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} onPressIn={() => press(0.9)} onPressOut={() => press(1)} hitSlop={8}>
+        <Animated.View style={{ alignItems: 'center', transform: [{ scale: sc }] }}>
+          <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name="calendar" size={20} color="#fff" />
+          </View>
+          <Text style={{ color: tone, fontSize: 11, fontWeight: '900', marginTop: 5 }} numberOfLines={1}>{label}</Text>
+        </Animated.View>
+      </Pressable>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(8,4,20,0.6)' }} onPress={() => setOpen(false)} />
+        <View style={{ maxHeight: '88%', backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingBottom: insets.bottom + 12 }}>
+          <View style={{ alignItems: 'center', paddingTop: 10 }}><View style={{ width: 42, height: 4, borderRadius: 2, backgroundColor: colors.border }} /></View>
+          <Pressable onPress={() => setOpen(false)} hitSlop={12} style={{ position: 'absolute', right: 18, top: 14, zIndex: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' }}>
+            <Feather name="x" size={18} color={colors.textPrimary} />
+          </Pressable>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 8, paddingBottom: 12 }}>
+            <PnlCalendar stamp={open ? 1 : 0} />
+          </ScrollView>
+        </View>
+      </Modal>
+    </>
+  );
+}

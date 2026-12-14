@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, Animated, Easing, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { CalendarButton } from '../../components/dex/PnlCalendar';
+import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, Animated, Easing, BackHandler, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -77,6 +79,39 @@ export default function DexScreen({ navigation }) {
   const [evmAddress, setEvmAddress] = useState('');
   const [unread, setUnread] = useState(0);
   const q = query.trim();
+  // Page changes: the screen slides in from the side you are heading to; the phone's back button steps back to Market.
+  const ORDER = { market: 0, mine: 1, community: 2 };
+  const dirRef = useRef(0);
+  const lastMode = useRef(mode);
+  const page = useRef(new Animated.Value(1)).current;
+  const slide = useRef(new Animated.Value(0)).current;
+  const pill = useRef(new Animated.Value(0)).current;
+  const [modeW, setModeW] = useState(0);
+  const go = (k) => { if (k === mode) return; dirRef.current = Math.sign(ORDER[k] - ORDER[mode]); setMode(k); };
+  const pick = (k, i) => {
+    setQuery('');
+    if (k === mode) return;
+    Animated.timing(pill, { toValue: i, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    setTimeout(() => { if (k === 'mine') setChain('solana'); go(k); }, 170);
+  };
+  useEffect(() => {
+    const d = lastMode.current !== mode ? dirRef.current : 0;
+    lastMode.current = mode;
+    page.setValue(0); slide.setValue(d * 44); pill.setValue(0);
+    Animated.parallel([
+      Animated.timing(page, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(slide, { toValue: 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+  }, [mode, chain]);
+  useFocusEffect(useCallback(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (query) { setQuery(''); return true; }
+      if (mode !== 'market') { go('market'); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [mode, query]));
+
   const mineMode = mode === 'mine';
   const commMode = mode === 'community';
   useEffect(() => {
@@ -154,11 +189,12 @@ export default function DexScreen({ navigation }) {
 
   const top = (
     <>
-      <View style={styles.modeWrap}>
+      <View style={styles.modeWrap} onLayout={(e) => setModeW(e.nativeEvent.layout.width)}>
+        {modeW ? <Animated.View pointerEvents="none" style={[styles.pill, { width: (modeW - 2 - 10 - 8) / 3, transform: [{ translateX: pill.interpolate({ inputRange: [0, 1, 2], outputRange: [0, (modeW - 2 - 10 - 8) / 3 + 4, 2 * ((modeW - 2 - 10 - 8) / 3 + 4)] }) }] }]} /> : null}
         {MODES.map(([k, label, caption, icon], i) => {
           const on = mode === k;
           return (
-            <Pressable key={k} onPress={() => { setMode(k); setQuery(''); if (k === 'mine') setChain('solana'); }} style={({ pressed }) => [styles.tile, on && styles.tileOn, pressed && { transform: [{ scale: 0.96 }] }]}>
+            <Pressable key={k} onPress={() => pick(k, i)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
               {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? colors.violet : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               <Text style={[styles.tileCaption, on && { color: colors.violet }]} numberOfLines={1}>{caption}</Text>
@@ -197,6 +233,7 @@ export default function DexScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
+      <Animated.View style={{ flex: 1, opacity: page, transform: [{ translateX: slide }, { scale: page.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }}>
       {mode === 'market' ? (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
@@ -224,7 +261,7 @@ export default function DexScreen({ navigation }) {
         </View>
         <View style={styles.chains}>
           {CHAINS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); setMode('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
+            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); go('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
               <ChainIcon chain={k} label={label} size={18} />
               <Text style={[styles.chainText, chain === k && { color: '#fff' }]}>{label}</Text>
             </Pressable>
@@ -235,11 +272,12 @@ export default function DexScreen({ navigation }) {
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHeroSlim" size={260} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
         <View style={styles.heroTop}>
-          <Pressable onPress={() => { setMode('market'); setQuery(''); }} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
+          <Pressable onPress={() => { go('market'); setQuery(''); }} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[styles.slimTitle, serif]}>{mineMode ? 'Token wallet' : 'Communities'}</Text>
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallets' : 'Follow traders and copy their ideas'}</Text>
           </View>
+          {mineMode && !wallet.active ? <CalendarButton stamp={reload} /> : null}
         </View>
                       </LinearGradient>
       )}
@@ -257,7 +295,7 @@ export default function DexScreen({ navigation }) {
             refreshing={refreshing}
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
             onOpen={open}
-            onMarket={() => setMode('market')}
+            onMarket={() => go('market')}
             wallet={wallet}
             onImport={() => setImporting(true)}
             onUseUb3={() => setActive(false)}
@@ -295,6 +333,7 @@ export default function DexScreen({ navigation }) {
       )}
         </>
       )}
+      </Animated.View>
       <ImportWallet visible={importing} onClose={() => setImporting(false)} onDone={() => setImporting(false)} />
     </View>
   );
@@ -330,7 +369,7 @@ const getStyles = (colors) => StyleSheet.create({
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
   modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
-  tileOn: { backgroundColor: 'rgba(124,58,237,0.12)' },
+  pill: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 19, backgroundColor: 'rgba(124,58,237,0.14)' },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },

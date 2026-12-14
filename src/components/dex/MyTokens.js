@@ -6,7 +6,6 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { Glow } from '../PinParts';
-import PnlCalendar from './PnlCalendar';
 import { Coin, INK, GOLD, num, UP, DOWN } from './kit';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
@@ -124,8 +123,6 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
           </View>
         ) : null}
       </LinearGradient>
-
-      {wallet && wallet.active ? null : <PnlCalendar stamp={refreshing ? 1 : 0} />}
 
       {tokens.length ? (
         <>

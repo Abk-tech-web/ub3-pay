@@ -143,6 +143,13 @@ export default function CommunityScreen({ navigation, route }) {
           </View>
         </View>
 
+        {owner && (!c.showTrades || !c.showAmounts) ? (
+          <View style={styles.privNote}>
+            <Feather name="lock" size={16} color={colors.violet} />
+            <Text style={styles.privText}>Private. Members cannot see {[!c.showTrades ? 'which tokens you trade' : null, !c.showAmounts ? 'your profit in dollars' : null].filter(Boolean).join(' or ')}. Only you see it here. You can change this in settings.</Text>
+          </View>
+        ) : null}
+
         <View style={styles.section}>
           <View style={styles.rowBetween}>
             <Text style={[styles.heading, serif]}>Performance</Text>
@@ -273,6 +280,8 @@ const getStyles = (colors) => StyleSheet.create({
   joinBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 24, backgroundColor: colors.violet, marginTop: 18 },
   joinedBtn: { backgroundColor: 'transparent', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   trackBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', marginTop: 10 },
+  privNote: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, marginTop: 18, padding: 14, borderRadius: 18, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  privText: { flex: 1, color: colors.textSecondary, fontSize: 12.5, lineHeight: 18 },
   trackText: { color: GOLD, fontSize: 14, fontWeight: '800' },
   trackSmall: { flexDirection: 'row', alignItems: 'center', gap: 5, marginLeft: 10, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, borderWidth: 1, borderColor: colors.violet },
   trackSmallText: { color: colors.violet, fontSize: 12, fontWeight: '800' },
