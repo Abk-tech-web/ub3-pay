@@ -203,7 +203,7 @@ export function CalendarButton({ stamp }) {
           <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
             <Feather name="calendar" size={20} color="#fff" />
           </View>
-          <Text style={{ color: tone, fontSize: 11, fontWeight: '900', marginTop: 5 }} numberOfLines={1}>{label}</Text>
+          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '900', marginTop: 5 }} numberOfLines={1}>PnL</Text>
         </Animated.View>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>

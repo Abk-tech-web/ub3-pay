@@ -34,6 +34,9 @@ const MESSAGES = {
   no_liquidity: 'No route for this token and amount right now. Try a different amount, or pay with USDC.',
   amount_too_small: 'This amount is too small for the exchange route. Try a little more.',
   fee_rejected: 'The exchange route did not accept this trade setup. Try paying with USDC.',
+  bad_token: 'This token could not be loaded right now. Try again in a moment.',
+  risk_not_accepted: 'Read the token warnings and accept them to continue.',
+  data_unavailable: 'Market data is busy. Try again in a moment.',
   route_error: 'Could not get a price from the exchange. Try again in a moment.',
   price_impact: 'Too much value would be lost because liquidity is low. Try a smaller amount.',
   price_unavailable: 'This token has no price right now.',
@@ -208,7 +211,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       if (usdAmt > 0) body.usdAmount = usdAmt; else body.amount = sellAll ? 'max' : amount;
       quoteDex(body)
         .then((q) => { if (id === seq.current) { setQuote(q); setError(''); setLoading(false); } })
-        .catch((e) => { if (id === seq.current) { setQuote(null); setError(message(e.code, gasName, minUsd)); setLoading(false); } });
+        .catch((e) => { if (id === seq.current) { setQuote(null); const full = String(e.code || e.message || ''); const cut = full.indexOf(':'); setError(message(cut > 0 ? full.slice(0, cut) : full, gasName, minUsd) + (cut > 0 ? '\n(' + full.slice(cut + 1) + ')' : '')); setLoading(false); } });
     }, round ? 0 : 350);
     return () => clearTimeout(t);
   }, [visible, mode, amount, usdAmt, paySym, side, accepted, round, busyElsewhere]);
@@ -477,7 +480,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
                 <Text style={styles.dim}>{'Now ' + formatPrice(token.usdPrice)}</Text>
               </View>
               <View style={styles.valueRow}>
-                <Text style={[styles.fieldValue, serif, !lTarget && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lTarget ? '$' + lTarget : '$0.00'}</Text>
+                <Text style={[styles.fieldValue, serif, !String(lTarget || '') && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{lTarget ? '$' + lTarget : '$0.00'}</Text>
                 {field === 'target' ? <Caret color={GOLD} /> : null}
                 <View style={{ flex: 1 }} />
                 {dropPct != null ? (
@@ -550,7 +553,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             <View style={styles.cardMain}>
               <View style={styles.coinChip}>{buying ? payCoin : tokenCoin}<Text style={styles.coinText}>{unit}</Text></View>
               <Pressable onPress={() => { clear(); setRound((r) => r + 1); }} style={{ flex: 1 }}>
-                <Text style={[styles.amount, serif, over && { color: DOWN }, !hasAmount && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{shownAmount}</Text>
+                <Text style={[styles.amount, serif, over && { color: DOWN }, !amount && !usdAmt && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{shownAmount}</Text>
               </Pressable>
             </View>
             <Text style={[styles.dim, { textAlign: 'right', marginTop: 4, minHeight: 16 }]}>{usdIn}</Text>
@@ -622,7 +625,7 @@ const getStyles = (p) => StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: '#7DD3FC' },
   tabText: { color: p.sub, fontSize: 14, fontWeight: '800' },
-  amount: { color: p.text, fontSize: 32, textAlign: 'right' },
+  amount: { color: p.colors.textPrimary, fontSize: 32, textAlign: 'right' },
   dim: { color: p.sub, fontSize: 12 },
   chipRow: { flexDirection: 'row', gap: 8, marginTop: 12 },
   qchip: { flex: 1, height: 38, borderRadius: 999, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },
@@ -630,7 +633,7 @@ const getStyles = (p) => StyleSheet.create({
   pchip: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: p.keyEdge, backgroundColor: 'rgba(255,255,255,0.04)' },
   moveRow: { gap: 8, paddingTop: 12, paddingRight: 6 },
   customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.keyEdge },
-  customValue: { color: p.text, fontSize: 22, fontWeight: '800' },
+  customValue: { color: p.colors.textPrimary, fontSize: 22, fontWeight: '800' },
   qchipText: { color: p.text, fontSize: 13, fontWeight: '800' },
   payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 18, padding: 3 },
@@ -639,7 +642,7 @@ const getStyles = (p) => StyleSheet.create({
   cardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardMain: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
   valueRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8, minHeight: 44 },
-  fieldValue: { color: p.text, fontSize: 30, flexShrink: 1 },
+  fieldValue: { color: p.colors.textPrimary, fontSize: 30, flexShrink: 1 },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 },
   unitTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4, paddingLeft: 4, paddingRight: 12, borderRadius: 22, borderWidth: 1, borderColor: p.keyEdge },
   midRow: { flexDirection: 'row', alignItems: 'center', height: 40, marginTop: 6 },
