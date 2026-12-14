@@ -19,6 +19,9 @@ import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } fro
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
+// Last portfolio per wallet, so the Token wallet opens at once and refreshes behind the scenes.
+const PMEM = {};
+
 // UB3 Exchange wordmark: letters rise in once, a live dot keeps pulsing.
 function Wordmark({ styles }) {
   const a = useRef(new Animated.Value(0)).current;
@@ -85,22 +88,39 @@ export default function DexScreen({ navigation }) {
   const lastMode = useRef(mode);
   const page = useRef(new Animated.Value(1)).current;
   const slide = useRef(new Animated.Value(0)).current;
-  const pill = useRef(new Animated.Value(0)).current;
+  const pillL = useRef(new Animated.Value(5)).current;
+  const pillR = useRef(new Animated.Value(5)).current;
+  const pillAt = useRef(0);
   const [modeW, setModeW] = useState(0);
   const go = (k) => { if (k === mode) return; dirRef.current = Math.sign(ORDER[k] - ORDER[mode]); setMode(k); };
+  const tileW = modeW ? (modeW - 2 - 10 - 8) / 3 : 0;
+  const resetPill = () => { pillAt.current = 0; pillL.setValue(5); pillR.setValue(5 + tileW); };
+  useEffect(() => { resetPill(); }, [tileW]);
+  // The highlight stretches toward the tapped tile, then catches up, like a drop of liquid.
   const pick = (k, i) => {
     setQuery('');
     if (k === mode) return;
-    Animated.timing(pill, { toValue: i, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    setTimeout(() => { if (k === 'mine') setChain('solana'); go(k); }, 170);
+    const L = 5 + i * (tileW + 4);
+    const R = L + tileW;
+    const right = i >= pillAt.current;
+    const lead = { duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+    const tail = { duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+    Animated.parallel([
+      Animated.timing(pillR, Object.assign({ toValue: R }, right ? lead : tail)),
+      Animated.timing(pillL, Object.assign({ toValue: L }, right ? tail : lead)),
+    ]).start();
+    pillAt.current = i;
+    if (k === 'mine') setChain('solana');
+    setTimeout(() => go(k), 90);
   };
   useEffect(() => {
     const d = lastMode.current !== mode ? dirRef.current : 0;
     lastMode.current = mode;
-    page.setValue(0); slide.setValue(d * 44); pill.setValue(0);
+    // Never fades to nothing, so the screen never flashes dark.
+    page.setValue(0); slide.setValue(d * 14); resetPill();
     Animated.parallel([
-      Animated.timing(page, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(slide, { toValue: 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(page, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(slide, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
   }, [mode, chain]);
   useFocusEffect(useCallback(() => {
@@ -122,6 +142,14 @@ export default function DexScreen({ navigation }) {
   }, [navigation]);
   const remote = !!q && chain === 'solana' && !mineMode;
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const k = wallet.active && wallet.address ? wallet.address : 'ub3';
+      if (!PMEM[k]) getPortfolio().then((r) => { if (r && r.tokens) PMEM[k] = r; }).catch(() => {});
+    }, 250);
+    return () => clearTimeout(t);
+  }, [wallet.active, wallet.address]);
+
   // warm the other chains in the background so switching is instant
   useEffect(() => {
     const t = setTimeout(() => {
@@ -135,12 +163,14 @@ export default function DexScreen({ navigation }) {
     let alive = true;
     setError('');
     const memKey = chain + ':' + tab;
-    const useMem = !remote && !mineMode && !!MEM[memKey];
-    if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
+    const pKey = wallet.active && wallet.address ? wallet.address : 'ub3';
+    const useMem = !remote && ((!mineMode && !!MEM[memKey]) || (mineMode && !!PMEM[pKey]));
+    if (useMem && mineMode) { const c = PMEM[pKey]; setTokens(c.tokens || []); setTotal(c.totalUsd == null ? null : c.totalUsd); if (c.address) setAddress(c.address); if (c.evmAddress) setEvmAddress(c.evmAddress); setLoading(false); }
+    else if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
       (remote ? searchTokens(q) : mineMode ? getPortfolio() : getMarket(chain, tab))
-        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
+        .then((r) => { if (mineMode && r && r.tokens) PMEM[pKey] = r; if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
@@ -190,7 +220,7 @@ export default function DexScreen({ navigation }) {
   const top = (
     <>
       <View style={styles.modeWrap} onLayout={(e) => setModeW(e.nativeEvent.layout.width)}>
-        {modeW ? <Animated.View pointerEvents="none" style={[styles.pill, { width: (modeW - 2 - 10 - 8) / 3, transform: [{ translateX: pill.interpolate({ inputRange: [0, 1, 2], outputRange: [0, (modeW - 2 - 10 - 8) / 3 + 4, 2 * ((modeW - 2 - 10 - 8) / 3 + 4)] }) }] }]} /> : null}
+        {modeW ? <Animated.View pointerEvents="none" style={[styles.pill, { left: pillL, width: Animated.subtract(pillR, pillL) }]} /> : null}
         {MODES.map(([k, label, caption, icon], i) => {
           const on = mode === k;
           return (
@@ -233,7 +263,7 @@ export default function DexScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <Animated.View style={{ flex: 1, opacity: page, transform: [{ translateX: slide }, { scale: page.interpolate({ inputRange: [0, 1], outputRange: [0.985, 1] }) }] }}>
+      <Animated.View style={{ flex: 1, opacity: page.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }), transform: [{ translateX: slide }] }}>
       {mode === 'market' ? (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
@@ -369,7 +399,7 @@ const getStyles = (colors) => StyleSheet.create({
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
   modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
-  pill: { position: 'absolute', left: 5, top: 5, bottom: 5, borderRadius: 19, backgroundColor: 'rgba(124,58,237,0.14)' },
+  pill: { position: 'absolute', top: 5, bottom: 5, borderRadius: 19, backgroundColor: 'rgba(124,58,237,0.14)' },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
   tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },
