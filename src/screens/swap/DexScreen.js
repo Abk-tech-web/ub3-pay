@@ -74,6 +74,10 @@ export default function DexScreen({ navigation }) {
   const [query, setQuery] = useState('');
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(true);
+  const pKey = wallet.active && wallet.address ? wallet.address : 'ub3';
+  // The Token wallet has its own data, so opening it never shows market tokens for a moment.
+  const [pf, setPf] = useState(() => PMEM.ub3 || null);
+  const [pfError, setPfError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -113,16 +117,7 @@ export default function DexScreen({ navigation }) {
     if (k === 'mine') setChain('solana');
     setTimeout(() => go(k), 90);
   };
-  useEffect(() => {
-    const d = lastMode.current !== mode ? dirRef.current : 0;
-    lastMode.current = mode;
-    // Never fades to nothing, so the screen never flashes dark.
-    page.setValue(0); slide.setValue(d * 14); resetPill();
-    Animated.parallel([
-      Animated.timing(page, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(slide, { toValue: 0, duration: 300, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
-  }, [mode, chain]);
+  useEffect(() => { lastMode.current = mode; resetPill(); }, [mode]);
   useFocusEffect(useCallback(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (query) { setQuery(''); return true; }
@@ -142,6 +137,19 @@ export default function DexScreen({ navigation }) {
   }, [navigation]);
   const remote = !!q && chain === 'solana' && !mineMode;
 
+  // Token wallet data: show what we already have at once, refresh quietly.
+  useEffect(() => {
+    if (!mineMode) return undefined;
+    let alive = true;
+    setPfError('');
+    setPf(PMEM[pKey] || null);
+    getPortfolio()
+      .then((r) => { if (r && r.tokens) PMEM[pKey] = r; if (alive) setPf(r); })
+      .catch((e) => { if (alive && !PMEM[pKey]) setPfError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); })
+      .finally(() => { if (alive) setRefreshing(false); });
+    return () => { alive = false; };
+  }, [mineMode, pKey, reload]);
+
   useEffect(() => {
     const t = setTimeout(() => {
       const k = wallet.active && wallet.address ? wallet.address : 'ub3';
@@ -159,18 +167,16 @@ export default function DexScreen({ navigation }) {
   }, []);
 
   useEffect(() => {
-    if (commMode) { setLoading(false); return undefined; }
+    if (commMode || mineMode) { setLoading(false); return undefined; }
     let alive = true;
     setError('');
     const memKey = chain + ':' + tab;
-    const pKey = wallet.active && wallet.address ? wallet.address : 'ub3';
-    const useMem = !remote && ((!mineMode && !!MEM[memKey]) || (mineMode && !!PMEM[pKey]));
-    if (useMem && mineMode) { const c = PMEM[pKey]; setTokens(c.tokens || []); setTotal(c.totalUsd == null ? null : c.totalUsd); if (c.address) setAddress(c.address); if (c.evmAddress) setEvmAddress(c.evmAddress); setLoading(false); }
-    else if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
+    const useMem = !remote && !!MEM[memKey];
+    if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
-      (remote ? searchTokens(q) : mineMode ? getPortfolio() : getMarket(chain, tab))
-        .then((r) => { if (mineMode && r && r.tokens) PMEM[pKey] = r; if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
+      (remote ? searchTokens(q) : getMarket(chain, tab))
+        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
@@ -263,7 +269,7 @@ export default function DexScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <Animated.View style={{ flex: 1, opacity: page.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }), transform: [{ translateX: slide }] }}>
+      <Animated.View style={{ flex: 1 }}>
       {mode === 'market' ? (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
@@ -314,14 +320,14 @@ export default function DexScreen({ navigation }) {
 
       {commMode ? (
         <CommunitiesHome navigation={navigation} />
-      ) : mineMode && !q ? (
-        loading ? <ScrollView showsVerticalScrollIndicator={false}><View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
+      ) : mineMode ? (
+        !pf && !pfError ? <ScrollView showsVerticalScrollIndicator={false}><View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
           <MyTokens
-            tokens={tokens}
-            total={total}
-            address={address}
-            evmAddress={evmAddress}
-            error={error}
+            tokens={(pf && pf.tokens) || []}
+            total={pf && pf.totalUsd != null ? pf.totalUsd : null}
+            address={(pf && pf.address) || address}
+            evmAddress={(pf && pf.evmAddress) || evmAddress}
+            error={pfError}
             refreshing={refreshing}
             onRefresh={() => { setRefreshing(true); setReload((n) => n + 1); }}
             onOpen={open}

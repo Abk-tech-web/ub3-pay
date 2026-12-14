@@ -272,13 +272,16 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     try { await fn(); } catch (e) {
       setPhase('idle');
       setPinBusy(false);
-      const code = e.code || e.message;
+      const full = String(e.code || e.message || '');
+      const cut = full.indexOf(':');
+      const code = cut > 0 ? full.slice(0, cut) : full;
+      const detail = cut > 0 ? full.slice(cut + 1) : '';
       if (PIN_CODES.indexOf(code) >= 0) { setPinErr(code === 'PIN_REQUIRED' ? '' : code); setGate(true); return; }
       setGate(false);
       clear();
       if (code === 'quote_expired') setRound((r) => r + 1);
       else if (!limitMode) { setAmount(''); setUsdAmt(0); }
-      setError(message(code, gasName, minUsd));
+      setError(message(code, gasName, minUsd) + (detail ? '\n(' + detail + ')' : ''));
     }
   };
 

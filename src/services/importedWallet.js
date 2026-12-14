@@ -5,7 +5,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { hmac } from '@noble/hashes/hmac';
 import { sha512 } from '@noble/hashes/sha512';
 import { base58, base64 } from '@scure/base';
-import { mnemonicToSeed, validateMnemonic, normalizeMnemonic } from '@scure/bip39';
+import { mnemonicToSeed, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
 import { seedFromBip39, parseSecret, addressOf, signTransaction } from './solTx';
 
@@ -58,7 +58,7 @@ export function useImportedWallet() {
 export async function inspect(text, path) {
   const t = String(text || '').trim();
   if (!t) throw new Error('empty');
-  const words = normalizeMnemonic(t);
+  const words = t.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
   if (/^[a-z]+(\s+[a-z]+){11,23}$/.test(words)) {
     if (!validateMnemonic(words, wordlist)) throw new Error('bad_phrase');
     const seed = seedFromBip39(lib, await mnemonicToSeed(words), path || 'standard');

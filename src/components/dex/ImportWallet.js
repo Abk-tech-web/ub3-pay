@@ -37,7 +37,7 @@ export default function ImportWallet({ visible, onClose, onDone }) {
   const read = async (p) => {
     Keyboard.dismiss();
     setErr(''); setBusy(true);
-    try { setFound(await inspect(text, p)); } catch (e) { setFound(null); setErr(WHY[e.message] || 'Could not read that. Check it and try again.'); }
+    try { setFound(await inspect(text, p)); } catch (e) { setFound(null); setErr(WHY[e.message] || ('Could not read that. Check it and try again. (' + String(e && e.message).slice(0, 70) + ')')); }
     setBusy(false);
   };
   const paste = async () => { try { const t = await Clipboard.getStringAsync(); if (t) { setText(t); setFound(null); setErr(''); } } catch (e) { /* ignore */ } };
