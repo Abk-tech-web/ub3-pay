@@ -1,77 +1,229 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, View, Text, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, StyleSheet, RefreshControl } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, View, Text, ScrollView, TouchableOpacity, TextInput, Animated, Easing, StyleSheet, RefreshControl, Platform } from 'react-native';
 import { apiGet, apiPost } from '../services/api';
 
+const C = { bg: '#070b18', card: '#0f1530', card2: '#141b3b', line: '#1e2750', text: '#f2f4ff', dim: '#8791b8', violet: '#7c5cff', violet2: '#a99bff', green: '#2ee59d', red: '#ff5d7a', amber: '#ffc35a', blue: '#4cc9ff' };
+const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const usd = (n) => '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const int = (n) => Number(n || 0).toLocaleString();
 const when = (t) => (t ? new Date(t).toLocaleString() : '-');
-const LABEL = { signin_failed: 'Failed sign-ins', signin_ok: 'Sign-ins', bruteforce: 'Brute-force attempts', vpn_blocked: 'Blocked (VPN)', vpn_detected: 'VPN detected', rate_limited: 'Rate limited', blocked_ip: 'Blocked IP', blocked_address: 'Blocked addresses', new_country_login: 'New-country logins', admin_denied: 'Admin denied' };
+const LABEL = { signin_failed: 'Failed sign-ins', bruteforce: 'Brute-force', vpn_blocked: 'VPN blocked', vpn_detected: 'VPN detected', rate_limited: 'Rate limited', blocked_ip: 'Blocked IP', blocked_address: 'Blocked address', new_country_login: 'New-country login', admin_denied: 'Admin denied', signin_ok: 'Sign-in' };
+const SEV = { high: C.red, medium: C.amber, low: C.blue, info: C.green };
+const pad = (n) => (n < 10 ? '0' + n : '' + n);
 
-const Tile = ({ label, value, sub }) => (
-  <View style={s.tile}><Text style={s.tileLabel}>{label}</Text><Text style={s.tileValue}>{value}</Text>{sub ? <Text style={s.tileSub}>{sub}</Text> : null}</View>
-);
-const H = ({ t }) => <Text style={s.h}>{t}</Text>;
-const Line = ({ a, b, c }) => (
-  <View style={s.line}><Text style={[s.lineA]} numberOfLines={2}>{a}</Text>{b != null ? <Text style={s.lineB}>{b}</Text> : null}{c != null ? <Text style={s.lineC}>{c}</Text> : null}</View>
-);
-const Empty = ({ t }) => <Text style={s.empty}>{t}</Text>;
+// ---------- small building blocks ----------
+function FadeIn({ index = 0, children, style }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(v, { toValue: 1, duration: 480, delay: Math.min(index, 12) * 70, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [v, index]);
+  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }]}>{children}</Animated.View>;
+}
 
-function Bars({ data, field }) {
-  const keys = Object.keys(data || {}).sort();
-  if (!keys.length) return <Empty t="No data in this period." />;
-  const max = Math.max.apply(null, keys.map((k) => data[k][field] || 0)) || 1;
+function CountUp({ value, format = int, style }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    const id = v.addListener(({ value: x }) => setShown(x));
+    Animated.timing(v, { toValue: Number(value) || 0, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    return () => v.removeListener(id);
+  }, [value, v]);
+  return <Text style={style}>{format(shown)}</Text>;
+}
+
+function Pulse({ color = C.green, size = 9 }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { const l = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.quad), useNativeDriver: true })); l.start(); return () => l.stop(); }, [v]);
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 110 }}>
-        {keys.map((k) => (
-          <View key={k} style={{ width: 30, alignItems: 'center', marginRight: 6 }}>
-            <View style={{ width: 20, height: Math.max(3, Math.round(((data[k][field] || 0) / max) * 80)), backgroundColor: '#7c5cff', borderRadius: 4 }} />
-            <Text style={{ color: '#8b94b0', fontSize: 9, marginTop: 4 }}>{k.slice(5)}</Text>
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <View style={{ width: size * 2.6, height: size * 2.6, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size, backgroundColor: color, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] }), transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.6] }) }] }} />
+      <View style={{ width: size, height: size, borderRadius: size, backgroundColor: color }} />
+    </View>
   );
 }
 
-function DexTab({ days, setDays, d }) {
-  const chains = Object.keys(d.byChain || {}).sort();
+function Shimmer({ h = 90, style }) {
+  const v = useRef(new Animated.Value(0.35)).current;
+  useEffect(() => { const l = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 0.8, duration: 700, useNativeDriver: true }), Animated.timing(v, { toValue: 0.35, duration: 700, useNativeDriver: true })])); l.start(); return () => l.stop(); }, [v]);
+  return <Animated.View style={[{ height: h, borderRadius: 18, backgroundColor: C.card2, opacity: v, marginBottom: 12 }, style]} />;
+}
+const Loading = () => (<View><View style={{ flexDirection: 'row' }}><Shimmer style={{ flex: 1, marginRight: 12 }} /><Shimmer style={{ flex: 1 }} /></View><View style={{ flexDirection: 'row' }}><Shimmer style={{ flex: 1, marginRight: 12 }} /><Shimmer style={{ flex: 1 }} /></View><Shimmer h={190} /></View>);
+
+function useNow() {
+  const [n, setN] = useState(new Date());
+  useEffect(() => { const t = setInterval(() => setN(new Date()), 1000); return () => clearInterval(t); }, []);
+  return n;
+}
+
+// ---------- cards ----------
+const Tile = ({ label, value, format, sub, color = C.violet, index }) => (
+  <FadeIn index={index} style={s.tileWrap}>
+    <View style={s.tile}>
+      <View style={[s.tileBar, { backgroundColor: color }]} />
+      <Text style={s.tileLabel}>{label}</Text>
+      {typeof value === 'number' ? <CountUp value={value} format={format} style={s.tileValue} /> : <Text style={s.tileValue}>{value}</Text>}
+      {sub ? <Text style={s.tileSub}>{sub}</Text> : null}
+    </View>
+  </FadeIn>
+);
+const Card = ({ title, right, children, index }) => (
+  <FadeIn index={index} style={s.card}>
+    <View style={s.cardHead}><Text style={s.cardTitle}>{title}</Text>{right}</View>
+    {children}
+  </FadeIn>
+);
+const Empty = ({ t }) => <Text style={s.empty}>{t}</Text>;
+
+// ---------- charts ----------
+function BarChart({ data, field, fmt = int, color = C.violet }) {
+  const keys = Object.keys(data || {}).sort();
+  const [sel, setSel] = useState(null);
+  const grow = useRef(new Animated.Value(0)).current;
+  useEffect(() => { grow.setValue(0); Animated.timing(grow, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [data, field, grow]);
+  if (!keys.length) return <Empty t="No data in this period yet." />;
+  const max = Math.max.apply(null, keys.map((k) => data[k][field] || 0)) || 1;
+  const H = 130;
+  const shownKey = sel && data[sel] ? sel : keys[keys.length - 1];
   return (
     <View>
-      <View style={{ flexDirection: 'row', marginBottom: 10 }}>
-        {[1, 7, 30, 90].map((n) => (
-          <TouchableOpacity key={n} onPress={() => setDays(n)} style={[s.pill, days === n && s.pillOn]}><Text style={[s.pillText, days === n && { color: '#fff' }]}>{n === 1 ? '24h' : n + 'd'}</Text></TouchableOpacity>
+      <Text style={s.tip}>{shownKey}  <Text style={{ color: C.text, fontWeight: '800' }}>{fmt(data[shownKey][field] || 0)}</Text></Text>
+      <View style={{ flexDirection: 'row' }}>
+        <View style={{ height: H, justifyContent: 'space-between', marginRight: 8 }}>
+          <Text style={s.axis}>{fmt(max)}</Text><Text style={s.axis}>{fmt(max / 2)}</Text><Text style={s.axis}>0</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+          <View>
+            <View style={{ height: H, flexDirection: 'row', alignItems: 'flex-end', borderBottomWidth: 1, borderColor: C.line }}>
+              {[0, 0.5, 1].map((g) => <View key={g} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: g * (H - 1), height: 1, backgroundColor: C.line, opacity: 0.55 }} />)}
+              {keys.map((k) => {
+                const target = Math.max(4, ((data[k][field] || 0) / max) * (H - 8));
+                const on = k === shownKey;
+                return (
+                  <TouchableOpacity key={k} activeOpacity={0.8} onPress={() => setSel(k)} style={{ width: 34, alignItems: 'center', justifyContent: 'flex-end', height: H }}>
+                    <Animated.View style={{ width: 20, height: grow.interpolate({ inputRange: [0, 1], outputRange: [3, target] }), borderTopLeftRadius: 7, borderTopRightRadius: 7, backgroundColor: on ? color : color + '88' }} />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: 'row', marginTop: 6 }}>{keys.map((k) => <Text key={k} style={[s.axis, { width: 34, textAlign: 'center' }]}>{k.slice(5)}</Text>)}</View>
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+function LineChart({ series, labels, height = 140 }) {
+  const [w, setW] = useState(0);
+  const reveal = useRef(new Animated.Value(0)).current;
+  useEffect(() => { reveal.setValue(0); if (w) Animated.timing(reveal, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [w, series, reveal]);
+  const n = labels.length;
+  const max = Math.max(1, ...series.flatMap((x) => x.values));
+  const padX = 10, padY = 12;
+  const px = (i) => padX + (n <= 1 ? (w - padX * 2) / 2 : (i * (w - padX * 2)) / (n - 1));
+  const py = (v) => padY + (1 - v / max) * (height - padY * 2);
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: height + 22 }}>
+      <View style={{ height }}>
+        {[0, 0.5, 1].map((g) => <View key={g} style={{ position: 'absolute', left: 0, right: 0, top: padY + g * (height - padY * 2), height: 1, backgroundColor: C.line, opacity: 0.6 }} />)}
+        {w > 0 ? (
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, height, overflow: 'hidden', width: reveal.interpolate({ inputRange: [0, 1], outputRange: [0, w] }) }}>
+            <View style={{ width: w, height }}>
+              {series.map((se) => (
+                <View key={se.name} style={StyleSheet.absoluteFill}>
+                  {se.values.slice(1).map((v, i) => {
+                    const x1 = px(i), y1 = py(se.values[i]), x2 = px(i + 1), y2 = py(v);
+                    const len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+                    const ang = Math.atan2(y2 - y1, x2 - x1);
+                    return <View key={i} style={{ position: 'absolute', left: (x1 + x2) / 2 - len / 2, top: (y1 + y2) / 2 - 1.5, width: len, height: 3, borderRadius: 2, backgroundColor: se.color, transform: [{ rotate: ang + 'rad' }] }} />;
+                  })}
+                  {se.values.map((v, i) => <View key={'d' + i} style={{ position: 'absolute', left: px(i) - 5, top: py(v) - 5, width: 10, height: 10, borderRadius: 5, backgroundColor: C.bg, borderWidth: 2.5, borderColor: se.color }} />)}
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>{labels.map((l) => <Text key={l} style={s.axis}>{l.slice(5)}</Text>)}</View>
+    </View>
+  );
+}
+
+function ShareBar({ items }) {
+  const total = items.reduce((a, b) => a + b.value, 0) || 1;
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => { v.setValue(0); Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [items, v]);
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden', backgroundColor: C.line }}>
+        {items.map((it) => <Animated.View key={it.label} style={{ height: 14, backgroundColor: it.color, width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', Math.max(1, (it.value / total) * 100) + '%'] }) }} />)}
+      </View>
+      <View style={{ marginTop: 12 }}>
+        {items.map((it) => (
+          <View key={it.label} style={s.legend}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: it.color, marginRight: 9 }} />
+            <Text style={s.legendLabel}>{it.label}</Text>
+            <Text style={s.legendVal}>{it.text}</Text>
+            <Text style={s.legendPct}>{Math.round((it.value / total) * 100)}%</Text>
+          </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+const Row = ({ title, sub, right, dot }) => (
+  <View style={s.row}>
+    {dot ? <View style={[s.dot, { backgroundColor: dot }]} /> : null}
+    <View style={{ flex: 1 }}><Text style={s.rowTitle} numberOfLines={1}>{title}</Text>{sub ? <Text style={s.rowSub} numberOfLines={2}>{sub}</Text> : null}</View>
+    {right != null ? <Text style={s.rowRight}>{right}</Text> : null}
+  </View>
+);
+
+// ---------- tabs ----------
+function DexTab({ days, setDays, d }) {
+  const [metric, setMetric] = useState('volumeUsd');
+  const chains = Object.keys(d.byChain || {}).sort();
+  const palette = [C.violet, C.blue, C.green, C.amber, C.red];
+  return (
+    <View>
+      <View style={s.chips}>{[1, 7, 30, 90].map((n) => (<TouchableOpacity key={n} onPress={() => setDays(n)} style={[s.chip, days === n && s.chipOn]}><Text style={[s.chipText, days === n && { color: '#fff' }]}>{n === 1 ? '24h' : n + ' days'}</Text></TouchableOpacity>))}</View>
       <View style={s.tiles}>
-        <Tile label="Volume" value={usd(d.volumeUsd)} /><Tile label="Trades" value={int(d.trades)} />
-        <Tile label="Active traders" value={int(d.traders)} /><Tile label="Fees earned" value={usd(d.feesUsd)} />
+        <Tile index={0} label="Volume" value={Number(d.volumeUsd) || 0} format={usd} color={C.violet} />
+        <Tile index={1} label="Trades" value={Number(d.trades) || 0} color={C.blue} />
+        <Tile index={2} label="Active traders" value={Number(d.traders) || 0} color={C.green} />
+        <Tile index={3} label="Fees earned" value={Number(d.feesUsd) || 0} format={usd} color={C.amber} />
       </View>
-      <H t="Volume per day" /><Bars data={d.byDay} field="volumeUsd" />
-      <H t="By chain" />{chains.length ? chains.map((c) => <Line key={c} a={c} b={int(d.byChain[c].trades) + ' trades'} c={usd(d.byChain[c].volumeUsd)} />) : <Empty t="No trades in this period." />}
-      <H t="Top tokens" />{(d.topTokens || []).length ? d.topTokens.map((t, i) => <Line key={i} a={t.symbol + ' (' + t.chain + ')'} b={int(t.trades) + ' trades'} c={usd(t.volumeUsd)} />) : <Empty t="No trades in this period." />}
-      <H t="Top traders" />{(d.topTraders || []).length ? d.topTraders.map((t, i) => <Line key={i} a={String(t.uid).slice(0, 14) + '...'} b={int(t.trades) + ' trades'} c={usd(t.volumeUsd)} />) : <Empty t="No trades in this period." />}
-      <H t="Trades that need a check" />{(d.incidents || []).length ? d.incidents.map((i, k) => <Line key={k} a={String(i.error || '')} b={when(i.createdAt)} />) : <Empty t="None. Good." />}
+      <Card index={4} title="Activity per day" right={
+        <View style={{ flexDirection: 'row' }}>{[['volumeUsd', 'Volume'], ['trades', 'Trades']].map(([k, l]) => (<TouchableOpacity key={k} onPress={() => setMetric(k)} style={[s.mini, metric === k && s.miniOn]}><Text style={[s.miniText, metric === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}</View>}>
+        <BarChart data={d.byDay} field={metric} fmt={metric === 'volumeUsd' ? usd : int} color={metric === 'volumeUsd' ? C.violet : C.blue} />
+      </Card>
+      <Card index={5} title="Volume by chain">
+        {chains.length ? <ShareBar items={chains.map((c, i) => ({ label: c, value: d.byChain[c].volumeUsd || 0, text: usd(d.byChain[c].volumeUsd) + ' · ' + int(d.byChain[c].trades) + ' trades', color: palette[i % palette.length] }))} /> : <Empty t="No trades in this period." />}
+      </Card>
+      <Card index={6} title="Top tokens">{(d.topTokens || []).length ? d.topTokens.map((t, i) => <Row key={i} title={t.symbol} sub={t.chain + ' · ' + int(t.trades) + ' trades'} right={usd(t.volumeUsd)} dot={palette[i % palette.length]} />) : <Empty t="No trades in this period." />}</Card>
+      <Card index={7} title="Top traders">{(d.topTraders || []).length ? d.topTraders.map((t, i) => <Row key={i} title={String(t.uid).slice(0, 16) + '…'} sub={int(t.trades) + ' trades'} right={usd(t.volumeUsd)} />) : <Empty t="No trades in this period." />}</Card>
+      <Card index={8} title="Trades that need a check">{(d.incidents || []).length ? d.incidents.map((i, k) => <Row key={k} title={String(i.error || 'Unknown')} sub={when(i.createdAt)} dot={C.amber} />) : <Text style={[s.empty, { color: C.green }]}>All clear.</Text>}</Card>
     </View>
   );
 }
 
 function UsersTab({ u }) {
-  const sg = u.signins7d || { ok: 0, failed: 0 };
-  const tot = (sg.ok + sg.failed) || 1;
+  const sg = u.signins7d || { ok: 0, failed: 0, byDay: {} };
+  const days = Object.keys(sg.byDay || {}).sort();
   return (
     <View>
       <View style={s.tiles}>
-        <Tile label="Total users" value={int(u.total)} /><Tile label="Email verified" value={int(u.verified)} sub={int(u.unverified) + ' not verified'} />
-        <Tile label="New (7 days)" value={int(u.new7)} sub={int(u.new30) + ' in 30 days'} /><Tile label="Active (7 days)" value={int(u.active7)} sub={int(u.active30) + ' in 30 days'} />
-        <Tile label="BVN verified" value={u.bvnVerified == null ? '-' : int(u.bvnVerified)} /><Tile label="Disabled" value={int(u.disabled)} />
+        <Tile index={0} label="Total users" value={Number(u.total) || 0} color={C.violet} />
+        <Tile index={1} label="Email verified" value={Number(u.verified) || 0} sub={int(u.unverified) + ' not verified'} color={C.green} />
+        <Tile index={2} label="New, 7 days" value={Number(u.new7) || 0} sub={int(u.new30) + ' in 30 days'} color={C.blue} />
+        <Tile index={3} label="Active, 7 days" value={Number(u.active7) || 0} sub={int(u.active30) + ' in 30 days'} color={C.amber} />
+        <Tile index={4} label="BVN verified" value={u.bvnVerified == null ? '-' : Number(u.bvnVerified)} color={C.green} />
+        <Tile index={5} label="Disabled" value={Number(u.disabled) || 0} color={C.red} />
       </View>
-      <H t="Sign-ins, last 7 days" />
-      <View style={s.tiles}>
-        <Tile label="Authorised" value={int(sg.ok)} sub={Math.round((sg.ok / tot) * 100) + '%'} />
-        <Tile label="Unauthorised (failed)" value={int(sg.failed)} sub={Math.round((sg.failed / tot) * 100) + '%'} />
-      </View>
-      <H t="Newest users" />{(u.recent || []).map((r, i) => <Line key={i} a={r.email} b={'Joined ' + when(r.created)} c={r.verified ? 'Verified' : 'Not verified'} />)}
+      <Card index={6} title="Sign-ins, last 7 days">
+        {(sg.ok + sg.failed) ? <ShareBar items={[{ label: 'Authorised', value: sg.ok, text: int(sg.ok), color: C.green }, { label: 'Unauthorised (failed)', value: sg.failed, text: int(sg.failed), color: C.red }]} /> : <Empty t="No sign-ins recorded yet. This fills in as people use the new app version." />}
+        {days.length > 1 ? (<View style={{ marginTop: 18 }}><LineChart labels={days} series={[{ name: 'ok', color: C.green, values: days.map((k) => sg.byDay[k].ok || 0) }, { name: 'failed', color: C.red, values: days.map((k) => sg.byDay[k].failed || 0) }]} /></View>) : null}
+      </Card>
+      <Card index={7} title="Newest users">{(u.recent || []).map((r, i) => <Row key={i} title={r.email} sub={'Joined ' + when(r.created)} right={r.verified ? 'Verified' : 'Not verified'} dot={r.verified ? C.green : C.amber} />)}</Card>
     </View>
   );
 }
@@ -81,28 +233,37 @@ function SecurityTab({ d, reload }) {
   const [why, setWhy] = useState('');
   const [msg, setMsg] = useState('');
   const c = d.counts || {};
-  const keys = ['bruteforce', 'signin_failed', 'vpn_blocked', 'blocked_address', 'blocked_ip', 'rate_limited', 'new_country_login', 'admin_denied'];
+  const keys = [['bruteforce', C.red], ['signin_failed', C.amber], ['vpn_blocked', C.violet], ['blocked_address', C.red], ['blocked_ip', C.red], ['rate_limited', C.blue], ['new_country_login', C.amber], ['admin_denied', C.red]];
+  const days = Object.keys(d.byDay || {}).sort();
   const block = async () => { try { await apiPost('/admin-api/block', { value: val, reason: why }); setVal(''); setWhy(''); setMsg(''); reload(); } catch (e) { setMsg('Could not block. Check the value.'); } };
   const unblock = async (v) => { try { await apiPost('/admin-api/unblock', { value: v }); reload(); } catch (e) { setMsg('Could not unblock.'); } };
+  const blocked = ['vpn_blocked', 'blocked_ip', 'blocked_address', 'rate_limited', 'bruteforce'].reduce((a, k) => a + (c[k] || 0), 0);
   return (
     <View>
-      <Text style={s.note}>Last 7 days. VPN blocking is {d.vpnBlocking ? 'ON' : 'OFF'}.</Text>
-      <View style={s.tiles}>{keys.map((k) => <Tile key={k} label={LABEL[k]} value={int(c[k] || 0)} />)}</View>
-      <H t="Block an IP or wallet address" />
-      <TextInput style={s.input} value={val} onChangeText={setVal} placeholder="IP or wallet address" placeholderTextColor="#6b7390" autoCapitalize="none" autoCorrect={false} />
-      <TextInput style={s.input} value={why} onChangeText={setWhy} placeholder="Reason (optional)" placeholderTextColor="#6b7390" />
-      <TouchableOpacity style={s.btn} onPress={block}><Text style={s.btnText}>Block</Text></TouchableOpacity>
-      {msg ? <Text style={[s.note, { color: '#f87171' }]}>{msg}</Text> : null}
-      <H t="Blocklist" />{(d.blocklist || []).length ? d.blocklist.map((b) => (
-        <View key={b.id} style={s.line}><Text style={s.lineA} numberOfLines={1}>{b.id}</Text><Text style={s.lineB}>{b.reason || ''}</Text>
-          <TouchableOpacity onPress={() => unblock(b.id)}><Text style={{ color: '#7c5cff', fontWeight: '700' }}>Unblock</Text></TouchableOpacity></View>
-      )) : <Empty t="Nothing blocked." />}
-      <H t="Recent events" />{(d.events || []).length ? d.events.slice(0, 60).map((e, i) => (
-        <Line key={i} a={(LABEL[e.type] || e.type) + (e.severity === 'high' ? '  (high)' : '')} b={[e.ip, e.country, e.emailMasked, e.detail].filter(Boolean).join(' | ')} c={when(e.at)} />
-      )) : <Empty t="Nothing blocked yet." />}
+      <FadeIn index={0} style={s.banner}>
+        <Pulse color={d.vpnBlocking ? C.green : C.amber} />
+        <View style={{ flex: 1, marginLeft: 6 }}><Text style={s.bannerTitle}>{int(blocked)} attacks stopped this week</Text><Text style={s.bannerSub}>VPN blocking is {d.vpnBlocking ? 'ON' : 'OFF'}</Text></View>
+      </FadeIn>
+      <View style={s.tiles}>{keys.map(([k, col], i) => <Tile key={k} index={i + 1} label={LABEL[k]} value={Number(c[k] || 0)} color={col} />)}</View>
+      {days.length > 1 ? (
+        <Card index={9} title="Failed sign-ins and VPN blocks"><LineChart labels={days} series={[{ name: 'f', color: C.amber, values: days.map((k) => d.byDay[k].signin_failed || 0) }, { name: 'v', color: C.violet, values: days.map((k) => (d.byDay[k].vpn_blocked || 0) + (d.byDay[k].rate_limited || 0)) }]} /></Card>
+      ) : null}
+      <Card index={10} title="Block an IP or wallet address">
+        <TextInput style={s.input} value={val} onChangeText={setVal} placeholder="IP or wallet address" placeholderTextColor={C.dim} autoCapitalize="none" autoCorrect={false} />
+        <TextInput style={s.input} value={why} onChangeText={setWhy} placeholder="Reason (optional)" placeholderTextColor={C.dim} />
+        <TouchableOpacity style={s.btn} onPress={block}><Text style={s.btnText}>Block</Text></TouchableOpacity>
+        {msg ? <Text style={{ color: C.red, marginTop: 8, fontSize: 13 }}>{msg}</Text> : null}
+      </Card>
+      <Card index={11} title="Blocklist">{(d.blocklist || []).length ? d.blocklist.map((b) => (<Row key={b.id} title={b.id} sub={b.reason || ''} dot={C.red} />)) : <Empty t="Nothing blocked." />}
+        {(d.blocklist || []).length ? <View style={{ marginTop: 6 }}>{d.blocklist.map((b) => (<TouchableOpacity key={'u' + b.id} onPress={() => unblock(b.id)} style={s.unblock}><Text style={s.unblockText}>Unblock {String(b.id).slice(0, 18)}</Text></TouchableOpacity>))}</View> : null}
+      </Card>
+      <Card index={12} title="Recent events">{(d.events || []).length ? d.events.slice(0, 60).map((e, i) => (<Row key={i} title={LABEL[e.type] || e.type} sub={[e.ip, e.country, e.emailMasked, e.detail].filter(Boolean).join(' · ') + '\n' + when(e.at)} dot={SEV[e.severity] || C.blue} />)) : <Text style={[s.empty, { color: C.green }]}>Nothing blocked yet.</Text>}</Card>
     </View>
   );
 }
+
+// ---------- screen ----------
+const TABS = [['dex', 'Dex'], ['users', 'Users'], ['security', 'Security']];
 
 function AdminDashboard({ visible, onClose }) {
   const [tab, setTab] = useState('dex');
@@ -110,38 +271,59 @@ function AdminDashboard({ visible, onClose }) {
   const [data, setData] = useState({});
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
+  const [updated, setUpdated] = useState(0);
+  const [tw, setTw] = useState(0);
+  const slide = useRef(new Animated.Value(0)).current;
+  const now = useNow();
+  const ver = useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true); setErr('');
+  const load = useCallback(async (silent) => {
+    if (!silent) setLoading(true);
+    setErr('');
     try {
       const path = tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : '/admin-api/security?days=7';
       const r = await apiGet(path);
-      setData((p) => ({ ...p, [tab]: r }));
+      ver.current += 1;
+      setData((p) => ({ ...p, [tab + (tab === 'dex' ? days : '')]: r }));
+      setUpdated(Date.now());
     } catch (e) { setErr(e && e.code === 'not_admin' ? 'This account is not an admin.' : 'Could not load. Pull down to try again.'); }
     setLoading(false);
   }, [tab, days]);
 
-  useEffect(() => { if (visible) load(); }, [visible, load]);
+  useEffect(() => { if (visible) load(false); }, [visible, load]);
+  useEffect(() => { if (!visible) return undefined; const t = setInterval(() => load(true), 30000); return () => clearInterval(t); }, [visible, load]);
+  useEffect(() => { Animated.spring(slide, { toValue: TABS.findIndex((x) => x[0] === tab), friction: 8, tension: 90, useNativeDriver: true }).start(); }, [tab, slide]);
 
-  const d = data[tab];
+  const key = tab + (tab === 'dex' ? days : '');
+  const d = data[key];
+  const ago = updated ? Math.max(0, Math.round((now.getTime() - updated) / 1000)) : null;
+  const clock = useMemo(() => pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()), [now]);
+  const date = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
   return (
     <Modal visible={!!visible} animationType="slide" onRequestClose={onClose}>
       <View style={s.root}>
-        <View style={s.top}>
-          <Text style={s.title}>Admin dashboard</Text>
-          <TouchableOpacity onPress={onClose}><Text style={{ color: '#7c5cff', fontWeight: '700', fontSize: 16 }}>Close</Text></TouchableOpacity>
+        <View style={s.header}>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={s.kicker}>UB3 ADMIN</Text><View style={{ marginLeft: 6 }}><Pulse size={7} /></View><Text style={s.live}>LIVE</Text></View>
+            <Text style={s.clock}>{clock}</Text>
+            <Text style={s.date}>{date}</Text>
+          </View>
+          <TouchableOpacity onPress={onClose} style={s.closeBtn}><Text style={s.closeText}>Close</Text></TouchableOpacity>
         </View>
-        <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 8 }}>
-          {[['dex', 'Dex'], ['users', 'Users'], ['security', 'Security']].map(([k, l]) => (
-            <TouchableOpacity key={k} onPress={() => setTab(k)} style={[s.pill, tab === k && s.pillOn]}><Text style={[s.pillText, tab === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>
-          ))}
+
+        <View style={s.tabs} onLayout={(e) => setTw(e.nativeEvent.layout.width)}>
+          {tw ? <Animated.View style={[s.tabInd, { width: (tw - 8) / 3, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1, 2], outputRange: [0, (tw - 8) / 3, ((tw - 8) / 3) * 2] }) }] }]} /> : null}
+          {TABS.map(([k, l]) => (<TouchableOpacity key={k} activeOpacity={0.8} onPress={() => setTab(k)} style={s.tabBtn}><Text style={[s.tabText, tab === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}
         </View>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor="#7c5cff" />}>
-          {err ? <Text style={[s.note, { color: '#f87171' }]}>{err}</Text> : null}
-          {!d && loading ? <ActivityIndicator color="#7c5cff" style={{ marginTop: 30 }} /> : null}
-          {d && tab === 'dex' ? <DexTab days={days} setDays={setDays} d={d} /> : null}
-          {d && tab === 'users' ? <UsersTab u={d} /> : null}
-          {d && tab === 'security' ? <SecurityTab d={d} reload={load} /> : null}
+
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 70 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(false)} tintColor={C.violet} />}>
+          {ago != null ? <Text style={s.updated}>Updated {ago < 3 ? 'just now' : ago + 's ago'} · refreshes every 30s</Text> : null}
+          {err ? <Text style={{ color: C.red, marginBottom: 12 }}>{err}</Text> : null}
+          {!d && loading ? <Loading /> : null}
+          {d && tab === 'dex' ? <DexTab key={key} days={days} setDays={setDays} d={d} /> : null}
+          {d && tab === 'users' ? <UsersTab key="u" u={d} /> : null}
+          {d && tab === 'security' ? <SecurityTab key="s" d={d} reload={() => load(false)} /> : null}
         </ScrollView>
       </View>
     </Modal>
@@ -149,20 +331,43 @@ function AdminDashboard({ visible, onClose }) {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#0b1020', paddingTop: 44 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12 },
-  title: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  pill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: '#7c5cff', marginRight: 8 },
-  pillOn: { backgroundColor: '#7c5cff' }, pillText: { color: '#a99bff', fontSize: 13, fontWeight: '600' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
-  tile: { width: '46%', flexGrow: 1, margin: 4, backgroundColor: '#151b33', borderRadius: 12, padding: 14 },
-  tileLabel: { color: '#8b94b0', fontSize: 12 }, tileValue: { color: '#fff', fontSize: 21, fontWeight: '700', marginTop: 4 }, tileSub: { color: '#8b94b0', fontSize: 11, marginTop: 2 },
-  h: { color: '#fff', fontSize: 15, fontWeight: '700', marginTop: 22, marginBottom: 8 },
-  line: { backgroundColor: '#151b33', borderRadius: 10, padding: 12, marginBottom: 6 },
-  lineA: { color: '#fff', fontSize: 13.5, fontWeight: '600' }, lineB: { color: '#a8b0c8', fontSize: 12, marginTop: 2 }, lineC: { color: '#8b94b0', fontSize: 11.5, marginTop: 2 },
-  empty: { color: '#8b94b0', fontSize: 13 }, note: { color: '#8b94b0', fontSize: 13, marginVertical: 8 },
-  input: { backgroundColor: '#151b33', color: '#fff', borderRadius: 10, padding: 12, marginBottom: 8 },
-  btn: { backgroundColor: '#7c5cff', borderRadius: 10, padding: 13, alignItems: 'center' }, btnText: { color: '#fff', fontWeight: '700' },
+  root: { flex: 1, backgroundColor: C.bg, paddingTop: 40 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 18, paddingBottom: 14 },
+  kicker: { color: C.violet2, fontSize: 12, fontWeight: '800', letterSpacing: 1.6 },
+  live: { color: C.green, fontSize: 11, fontWeight: '800', letterSpacing: 1, marginLeft: 2 },
+  clock: { color: C.text, fontSize: 40, fontWeight: '800', fontFamily: MONO, letterSpacing: 1, marginTop: 2 },
+  date: { color: C.dim, fontSize: 13, marginTop: 2 },
+  closeBtn: { backgroundColor: C.card2, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 9, borderWidth: 1, borderColor: C.line },
+  closeText: { color: C.violet2, fontWeight: '800', fontSize: 14 },
+  tabs: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 6, backgroundColor: C.card, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: C.line },
+  tabInd: { position: 'absolute', top: 4, left: 4, bottom: 4, borderRadius: 12, backgroundColor: C.violet },
+  tabBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
+  tabText: { color: C.dim, fontWeight: '800', fontSize: 14 },
+  updated: { color: C.dim, fontSize: 12, marginBottom: 12 },
+  chips: { flexDirection: 'row', marginBottom: 14 },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, marginRight: 8 },
+  chipOn: { backgroundColor: C.violet, borderColor: C.violet }, chipText: { color: C.dim, fontSize: 13, fontWeight: '700' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, marginBottom: 6 },
+  tileWrap: { width: '50%', padding: 6 },
+  tile: { backgroundColor: C.card, borderRadius: 18, padding: 16, paddingTop: 18, overflow: 'hidden', borderWidth: 1, borderColor: C.line },
+  tileBar: { position: 'absolute', top: 0, left: 16, width: 34, height: 4, borderBottomLeftRadius: 4, borderBottomRightRadius: 4 },
+  tileLabel: { color: C.dim, fontSize: 12.5, fontWeight: '600' }, tileValue: { color: C.text, fontSize: 25, fontWeight: '800', marginTop: 6 }, tileSub: { color: C.dim, fontSize: 11.5, marginTop: 3 },
+  card: { backgroundColor: C.card, borderRadius: 20, padding: 16, marginTop: 12, borderWidth: 1, borderColor: C.line },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  cardTitle: { color: C.text, fontSize: 16, fontWeight: '800' },
+  mini: { paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12, backgroundColor: C.card2, marginLeft: 6 }, miniOn: { backgroundColor: C.violet }, miniText: { color: C.dim, fontSize: 12, fontWeight: '700' },
+  tip: { color: C.dim, fontSize: 12.5, marginBottom: 10 }, axis: { color: C.dim, fontSize: 10, fontFamily: MONO },
+  empty: { color: C.dim, fontSize: 13.5 },
+  legend: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5 },
+  legendLabel: { color: C.text, fontSize: 13.5, fontWeight: '700', textTransform: 'capitalize' }, legendVal: { color: C.dim, fontSize: 12, flex: 1, textAlign: 'right', marginRight: 10 }, legendPct: { color: C.text, fontSize: 13, fontWeight: '800', width: 40, textAlign: 'right' },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderColor: C.line },
+  dot: { width: 9, height: 9, borderRadius: 5, marginRight: 12 },
+  rowTitle: { color: C.text, fontSize: 14, fontWeight: '700' }, rowSub: { color: C.dim, fontSize: 12, marginTop: 2, lineHeight: 17 }, rowRight: { color: C.text, fontSize: 14, fontWeight: '800', marginLeft: 10 },
+  banner: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card2, borderRadius: 18, padding: 16, marginBottom: 8, borderWidth: 1, borderColor: C.line },
+  bannerTitle: { color: C.text, fontSize: 16, fontWeight: '800' }, bannerSub: { color: C.dim, fontSize: 12.5, marginTop: 2 },
+  input: { backgroundColor: C.card2, color: C.text, borderRadius: 12, padding: 13, marginBottom: 10, borderWidth: 1, borderColor: C.line },
+  btn: { backgroundColor: C.violet, borderRadius: 12, padding: 14, alignItems: 'center' }, btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  unblock: { backgroundColor: C.card2, borderRadius: 10, padding: 11, marginTop: 6, alignItems: 'center' }, unblockText: { color: C.violet2, fontWeight: '800', fontSize: 13 },
 });
 
 // Shown on the Profile page. Appears only for admin accounts.
