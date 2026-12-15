@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Pressable, Modal, StyleSheet } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
@@ -15,7 +15,7 @@ import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
-import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, getLimits, cancelLimit, formatPrice, formatCompact } from '../../services/dexService';
+import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, getLimits, cancelLimit, formatPrice, formatCompact, isWatched, loadWatchKeys, setWatched } from '../../services/dexService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -49,6 +49,9 @@ export default function DexTokenScreen({ route, navigation }) {
   const [pnlErr, setPnlErr] = useState(false);
   const [preset, setPreset] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [starred, setStarred] = useState(() => !!isWatched(chain, mint));
+  useEffect(() => { let alive = true; loadWatchKeys().then(() => { if (alive) setStarred(!!isWatched(chain, mint)); }); return () => { alive = false; }; }, [chain, mint]);
+  const toggleStar = () => { const next = !starred; setStarred(next); setWatched(chain, mint, next).then((ok) => { if (!ok) setStarred(!next); }); };
 
   const load = useCallback(() => {
     setFailed(false);
@@ -127,6 +130,7 @@ export default function DexTokenScreen({ route, navigation }) {
               <Text style={[styles.symbol, serif]} numberOfLines={1}>{token ? token.symbol : 'Token'}</Text>
               <Text style={styles.name} numberOfLines={1}>{token ? token.name : ''}</Text>
             </View>
+            <Pressable onPress={toggleStar} hitSlop={10} style={styles.starBtn}><Ionicons name={starred ? 'star' : 'star-outline'} size={19} color={starred ? '#FBBF24' : '#fff'} /></Pressable>
             <Pressable onPress={copy} style={styles.copy}>
               <Feather name={copied ? 'check' : 'copy'} size={13} color={GOLD} />
               <Text style={styles.copyText}>{copied ? 'Copied' : mint.slice(0, 4) + '...' + mint.slice(-4)}</Text>
@@ -322,6 +326,7 @@ const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   hero: { paddingHorizontal: 20, paddingBottom: 18, overflow: 'hidden', borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  starBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   symbol: { color: '#fff', fontSize: 21 },
   name: { color: 'rgba(255,255,255,0.68)', fontSize: 12 },

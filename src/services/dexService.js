@@ -49,3 +49,16 @@ export const getEvmToken = (chain, addr) => apiGet('/dex/evm-token/' + chain + '
 export const createLimit = (body, pin) => apiPost('/dex/limit', Object.assign({}, body, { pin }));
 export const getLimits = (chain, mint) => apiGet('/dex/limits' + (mint ? '?chain=' + chain + '&mint=' + mint : ''));
 export const cancelLimit = (id) => apiPost('/dex/limit/' + id + '/cancel', {});
+
+// Watchlist (star on a token). The set of starred tokens is kept in memory so stars show at once.
+let WATCH = null;
+const wkey = (chain, mint) => (chain || 'solana') + ':' + (chain && chain !== 'solana' ? String(mint).toLowerCase() : mint);
+export const getWatchlist = async () => { const r = await apiGet('/dex/watchlist'); WATCH = new Set(r.keys || []); return r; };
+export const isWatched = (chain, mint) => (WATCH ? WATCH.has(wkey(chain, mint)) : null);
+export const loadWatchKeys = async () => { if (!WATCH) { try { await getWatchlist(); } catch (e) { /* stars stay empty */ } } return WATCH; };
+export const setWatched = async (chain, mint, on) => {
+  if (!WATCH) WATCH = new Set();
+  if (on) WATCH.add(wkey(chain, mint)); else WATCH.delete(wkey(chain, mint));
+  try { await apiPost(on ? '/dex/watchlist' : '/dex/watchlist/remove', { chain: chain || 'solana', mint }); return true; }
+  catch (e) { if (on) WATCH.delete(wkey(chain, mint)); else WATCH.add(wkey(chain, mint)); return false; }
+};

@@ -15,7 +15,7 @@ import MyTokens from '../../components/dex/MyTokens';
 import ImportWallet from '../../components/dex/ImportWallet';
 import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
-import { getMarket, getPortfolio, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
+import { getMarket, getPortfolio, getWatchlist, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -55,7 +55,7 @@ function Wordmark({ styles }) {
 }
 
 const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
-const TABS = [['trending', 'Trending', 'zap', '#7DD3FC'], ['gainers', 'Top gainers', 'trending-up', '#10B981'], ['losers', 'Top losers', 'trending-down', '#F43F5E']];
+const TABS = [['trending', 'Trending', 'zap', '#7DD3FC'], ['gainers', 'Gainers', 'trending-up', '#10B981'], ['losers', 'Losers', 'trending-down', '#F43F5E'], ['watch', 'Watchlist', 'star', '#FBBF24']];
 const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Token wallet', 'Your tokens', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
 
 // last lists seen, so a chain opens instantly while a fresh copy loads
@@ -81,6 +81,9 @@ export default function DexScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const tabRef = useRef('trending');
+  tabRef.current = tab;
+  useEffect(() => navigation.addListener('focus', () => { if (tabRef.current === 'watch') setReload((n) => n + 1); }), [navigation]);
   const [total, setTotal] = useState(null);
   const [address, setAddress] = useState('');
   const [evmAddress, setEvmAddress] = useState('');
@@ -171,12 +174,12 @@ export default function DexScreen({ navigation }) {
     let alive = true;
     setError('');
     const memKey = chain + ':' + tab;
-    const useMem = !remote && !!MEM[memKey];
+    const useMem = !remote && tab !== 'watch' && !!MEM[memKey];
     if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
-      (remote ? searchTokens(q) : getMarket(chain, tab))
-        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
+      (remote ? searchTokens(q) : tab === 'watch' ? getWatchlist() : getMarket(chain, tab))
+        .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && tab !== 'watch' && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
     }, remote ? 400 : 0);
@@ -221,7 +224,7 @@ export default function DexScreen({ navigation }) {
   };
 
   const heading = q ? 'Results' : mineMode ? 'Token wallet' : TABS.find((x) => x[0] === tab)[1];
-  const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : mineMode ? 'You have not bought any tokens yet. Switch to Market and make your first trade.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
+  const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : mineMode ? 'You have not bought any tokens yet. Switch to Market and make your first trade.' : tab === 'watch' ? 'Your watchlist is empty. Open any token and tap the star to keep it here.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
 
   const top = (
     <>
