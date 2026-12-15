@@ -171,7 +171,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const limitMode = mode === 'limit' && !ownWallet;
   const value = parseFloat(amount) || 0;
   const over = !usdAmt && value > balance * (1 + 1e-9);
-  const needsAccept = risky && !accepted;
+  const needsAccept = false; // warnings are shown in the token's Safety check, not as a pop-up before trading
   const busyElsewhere = gate || phase !== 'idle';
   const hasAmount = usdAmt > 0 || value > 0;
   const price = token.usdPrice || 0;
