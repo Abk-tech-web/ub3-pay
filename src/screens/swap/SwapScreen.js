@@ -142,7 +142,7 @@ export default function SwapScreen({ navigation, route }) {
 
   const chainMatch = (id, want) => { const k = String(id == null ? '' : id).toLowerCase().replace(/[^a-z0-9]/g, ''); const w = String(want || '').toLowerCase(); if (k === w) return true; if (w === 'solana') return k.indexOf('sol') === 0; if (w === 'base') return k.indexOf('base') >= 0 || /8453$/.test(k); if (w === 'bsc') return k === 'bsc' || k.indexOf('bnb') >= 0 || k.indexOf('binance') >= 0 || /(^|[^0-9])56$/.test(k) || k === '56'; if (w === 'arbitrum') return k.indexOf('arb') >= 0 || /42161$/.test(k); if (w === 'optimism') return k.indexOf('opt') >= 0 || /(^|[^0-9])10$/.test(k) || k === '10'; return false; };
   const SWAP_CHAIN = { SOL: 'solana', BNB: 'bsc', ETH: 'base', USDC: 'solana', USDT: 'solana' };
-  const sellAsset = c2cOk
+  const sellAsset = (c2cOk || (ngnSellOk && !!sellNets))
     ? assets.find((a) => a.symbol === sellSymbol && chainMatch(a.chainId, sellChain || SWAP_CHAIN[sellSymbol]))
     : swapAssets.filter((a) => a.symbol === sellSymbol).sort((x, y) => (parseFloat(y.balance) || 0) - (parseFloat(x.balance) || 0))[0];
   const sellBal = sellAsset ? parseFloat(sellAsset.balance) || 0 : 0;
@@ -214,7 +214,7 @@ export default function SwapScreen({ navigation, route }) {
               <Pressable style={styles.pctChip} onPress={() => setPct(0.5)}><Text style={styles.pctText}>50%</Text></Pressable>
               <Pressable style={[styles.pctChip, styles.maxChip]} onPress={() => setPct(1)}><Text style={[styles.pctText, { color: '#fff' }]}>MAX</Text></Pressable>
             </View>
-            {isCryptoToCrypto && sellNets ? (
+            {(isCryptoToCrypto || ngnSellOk) && sellNets ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
                 <Text style={{ color: colors.textSecondary, marginRight: 10, fontSize: 12 }}>Pay from</Text>
                 {sellNets.map((n) => (
