@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { registerForPush } from '../services/pushRegistration';
 import * as authService from '../services/authService';
@@ -16,25 +17,39 @@ export function AuthProvider({ children }) {
   // Subscribes to real Firebase auth state on mount — this is what makes
   // "stay signed in after closing the app" actually work.
   useEffect(() => {
+    const PKEY = 'ub3_profile_cache_v1:';
+    const build = (fu, p) => ({
+      uid: fu.uid,
+      email: fu.email,
+      emailVerified: fu.emailVerified,
+      kycStatus: (p && p.kycStatus) || 'unverified',
+      bvnVerified: (p && p.bvnVerified) || false,
+      accountNumber: (p && p.accountNumber) || null,
+      accountBank: (p && p.accountBank) || null,
+      firstName: (p && p.first_name) || null,
+      lastName: (p && p.last_name) || null,
+      photoUrl: (p && p.photoUrl) || null,
+    });
+    const slim = (p) => ({ kycStatus: p.kycStatus, bvnVerified: p.bvnVerified, accountNumber: p.accountNumber, accountBank: p.accountBank, first_name: p.first_name, last_name: p.last_name, photoUrl: p.photoUrl });
     const unsubscribe = authService.subscribeToAuthState(async (firebaseUser) => {
-      if (firebaseUser) {
-        const profile = await authService.getUserProfile(firebaseUser.uid);
-        setUser({
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          emailVerified: firebaseUser.emailVerified,
-          kycStatus: profile?.kycStatus ?? 'unverified',
-            bvnVerified: profile?.bvnVerified ?? false,
-            accountNumber: profile?.accountNumber ?? null,
-            accountBank: profile?.accountBank ?? null,
-            firstName: profile?.first_name ?? null,
-            lastName: profile?.last_name ?? null,
-        photoUrl: profile?.photoUrl ?? null,
-        });
+      if (!firebaseUser) { setUser(null); setAuthChecked(true); return; }
+      let cached = null;
+      try { const raw = await AsyncStorage.getItem(PKEY + firebaseUser.uid); cached = raw ? JSON.parse(raw) : null; } catch (e) { cached = null; }
+      const fresh = Promise.resolve(authService.getUserProfile(firebaseUser.uid)).then((p) => {
+        if (p) AsyncStorage.setItem(PKEY + firebaseUser.uid, JSON.stringify(slim(p))).catch(() => {});
+        return p;
+      });
+      if (cached) {
+        // open at once with what the phone remembers, then update quietly
+        setUser(build(firebaseUser, cached));
+        setAuthChecked(true);
+        fresh.then((p) => { if (p) setUser((prev) => (prev && prev.uid === firebaseUser.uid ? { ...build(firebaseUser, p), emailVerified: prev.emailVerified } : prev)); }).catch(() => {});
       } else {
-        setUser(null);
+        let p = null;
+        try { p = await fresh; } catch (e) { p = null; }
+        setUser(build(firebaseUser, p));
+        setAuthChecked(true);
       }
-      setAuthChecked(true);
     });
     return unsubscribe;
   }, []);

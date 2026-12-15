@@ -4,17 +4,20 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import * as walletService from '../services/walletService';
 import { getPinCache, setPinCache } from '../services/biometric';
-import UB3Loader from './UB3Loader';
+import { setLockReady } from '../utils/startup';
 import LockScreen from './LockScreen';
 import AnnouncementPopup from './AnnouncementPopup';
 
+// How long the app may sit in the background before it asks for the PIN again (milliseconds).
 const LOCK_AFTER_MS = 30000;
+
+const slow = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), ms));
 
 async function shouldLock(uid) {
   const cached = await getPinCache(uid);
   if (cached === '1') return true;
   try {
-    const s = await walletService.getPinStatus();
+    const s = await Promise.race([walletService.getPinStatus(), slow(3000)]);
     if (s && s.hasPin) { await setPinCache(uid, '1'); return true; }
   } catch (e) {}
   return false;
@@ -25,10 +28,9 @@ export default function AppLock({ children }) {
   const { colors } = useTheme();
   const uid = user && user.uid;
   const [phase, setPhase] = useState('checking');
-  const everOpen = useRef(false);
   const bgAt = useRef(0);
 
-  const open = () => { everOpen.current = true; setPhase('open'); };
+  const open = () => setPhase('open');
 
   useEffect(() => {
     let alive = true;
@@ -44,6 +46,9 @@ export default function AppLock({ children }) {
     })();
     return () => { alive = false; };
   }, [uid]);
+
+  // tells the opening animation the lock question is answered
+  useEffect(() => { if (phase !== 'checking') setLockReady(true); }, [phase]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (st) => {
@@ -66,18 +71,13 @@ export default function AppLock({ children }) {
     return () => sub.remove();
   }, [phase]);
 
-  if (phase === 'checking') {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <UB3Loader size={96} color={colors.violet} />
-      </View>
-    );
-  }
-
+  // The app screens are built straight away, behind the cover, so they are already loaded
+  // (balances, lists) by the time the PIN is typed.
   return (
     <View style={{ flex: 1 }}>
-      {phase === 'open' || everOpen.current ? children : null}
+      {children}
       {phase === 'open' ? <AnnouncementPopup /> : null}
+      {phase === 'checking' ? <View pointerEvents="auto" style={[StyleSheet.absoluteFill, { backgroundColor: colors.bg }]} /> : null}
       {phase === 'locked' ? (
         <View style={StyleSheet.absoluteFill}>
           <LockScreen uid={uid} onUnlocked={open} onSignOut={signOut} />
