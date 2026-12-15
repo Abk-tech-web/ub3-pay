@@ -1,3 +1,4 @@
+import { reportSignin } from '../utils/shield';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { registerForPush } from '../services/pushRegistration';
@@ -78,7 +79,7 @@ export function AuthProvider({ children }) {
       try {
         setEntering(true);
         freshLogin.current = true;
-        await authService.signInWithEmail(email, password);
+        try { await authService.signInWithEmail(email, password); reportSignin('success', email); } catch (e) { reportSignin('failed', email, e && e.code); throw e; }
       } catch (err) {
         setEntering(false);
         throw err;
