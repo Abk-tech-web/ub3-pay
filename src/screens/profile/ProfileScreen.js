@@ -1,3 +1,4 @@
+import AdminEntry from '../../components/AdminDashboard';
 import React, { useRef, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Easing, Modal, Alert, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -219,6 +220,7 @@ export default function ProfileScreen({ navigation }) {
           })}
 
           <Reveal index={rowIndex} style={{ marginTop: 22 }}>
+            <AdminEntry />
             <Pressable style={({ pressed }) => [styles.signOutCard, pressed && { opacity: 0.88 }]} onPress={() => setConfirmOut(true)}>
               <View style={[styles.iconTile, { backgroundColor: 'rgba(248,113,113,0.15)' }]}>
                 <Feather name="log-out" size={18} color="#f87171" />
