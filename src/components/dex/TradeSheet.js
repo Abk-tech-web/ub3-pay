@@ -153,6 +153,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
   const [receipt, setReceipt] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
   const [placed, setPlaced] = useState(null);
   const [gate, setGate] = useState(false);
   const [pinBusy, setPinBusy] = useState(false);
@@ -300,12 +301,14 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       return;
     }
     const r = await executeDex(quote.quoteId, pin);
+    setSubmitted(!!r.pending);
     setPhase('success');
     Vibration.vibrate([0, 70, 90, 70]);
     await new Promise((res) => setTimeout(res, 450));
     setReceipt(r); setQuote(null); setAmount(''); setUsdAmt(0);
     setPinBusy(false); setGate(false); setPhase('idle');
     onDone();
+    if (r.pending) setTimeout(() => { try { onDone(); } catch (e) { /* screen closed */ } }, 7000);
   });
   const submit = () => onPin(undefined);
 
@@ -437,8 +440,9 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
         <Pop><View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View></Pop>
-        <Text style={styles.dim}>You received</Text>
+        <Text style={styles.dim}>{receipt.pending ? 'Submitted. You should receive about' : 'You received'}</Text>
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
+        {receipt.pending ? <Text style={[styles.dim, { textAlign: 'center', marginTop: 6, paddingHorizontal: 16 }]}>Confirming on the network. It shows in your Token wallet in a few seconds, and you get a notification when it is done.</Text> : null}
         <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
         {receipt.txHash ? (
           <Pressable onPress={() => Linking.openURL(receipt.explorer || 'https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>
@@ -609,7 +613,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         </View>
       </Modal>
       <PinGate visible={gate} busy={pinBusy} errorCode={pinErr} onSubmit={onPin} onCancel={() => setGate(false)} />
-      <ProcessingOverlay visible={phase !== 'idle'} phase={phase} title={phase === 'success' ? (limitMode ? 'Order placed' : 'Trade complete') : limitMode ? 'Placing order' : heading} />
+      <ProcessingOverlay visible={phase !== 'idle'} phase={phase} title={phase === 'success' ? (limitMode ? 'Order placed' : submitted ? 'Trade submitted' : 'Trade complete') : limitMode ? 'Placing order' : heading} />
     </>
   );
 }

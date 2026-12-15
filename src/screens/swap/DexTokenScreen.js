@@ -275,17 +275,13 @@ export default function DexTokenScreen({ route, navigation }) {
         {token && token.warnings && !evm ? (
           <View style={styles.section}>
             <Text style={[styles.heading, serif]}>Safety check</Text>
-            {token.warnings.length ? token.warnings.map((w) => (
-              <View key={w} style={styles.check}>
-                <Feather name="alert-triangle" size={16} color={colors.warning} />
-                <Text style={styles.checkText}>{w}</Text>
+            {(token.checks && token.checks.length ? token.checks : token.warnings.map((w) => ({ level: 'warn', text: w }))).map((c, k) => (
+              <View key={k} style={styles.check}>
+                <Feather name={c.level === 'warn' ? 'alert-triangle' : c.level === 'good' ? 'shield' : 'info'} size={16} color={c.level === 'warn' ? colors.warning : c.level === 'good' ? UP : colors.textSecondary} />
+                <Text style={styles.checkText}>{c.text}</Text>
               </View>
-            )) : (
-              <View style={styles.check}>
-                <Feather name="shield" size={16} color={UP} />
-                <Text style={styles.checkText}>No warning signs found. Prices can still fall sharply.</Text>
-              </View>
-            )}
+            ))}
+            <Text style={[styles.checkText, { marginTop: 8, opacity: 0.75 }]}>Checks catch many scams but not all. Prices can still fall sharply.</Text>
           </View>
         ) : null}
       </ScrollView>
