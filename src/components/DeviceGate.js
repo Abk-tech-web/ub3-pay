@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { AppState, DeviceEventEmitter, View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../context/AuthContext';
 import { apiPost } from '../services/api';
@@ -11,7 +11,9 @@ const MSG = { wrong_code: 'That code is not right.', code_expired: 'That code ha
 // Covers the app until a new device is confirmed with the 6-digit code sent to the account email.
 export default function DeviceGate() {
   const { user, signOut } = useAuth();
-  const uid = user && user.emailVerified ? user.uid : null;
+  const [ping, setPing] = useState(0);
+  useEffect(() => { const sub = DeviceEventEmitter.addListener('ub3:device', () => setPing((n) => n + 1)); return () => sub.remove(); }, []);
+  const uid = user && (user.emailVerified || ping > 0) ? user.uid : null;
   const [phase, setPhase] = useState('idle'); // idle | checking | code
   const [masked, setMasked] = useState('');
   const [code, setCode] = useState('');
@@ -46,7 +48,7 @@ export default function DeviceGate() {
     }
   }, [uid]);
 
-  useEffect(() => { setCode(''); setMsg(''); check(true); }, [uid, check]);
+  useEffect(() => { setCode(''); setMsg(''); check(true); }, [uid, check, ping]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(false); });
     return () => { try { sub.remove(); } catch (e) { /* ignore */ } };

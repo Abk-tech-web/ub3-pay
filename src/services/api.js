@@ -1,4 +1,5 @@
 import { getDeviceId } from "../utils/device";
+import { DeviceEventEmitter } from "react-native";
 import { auth } from "./firebase";
 
 async function authHeader() {
@@ -24,6 +25,7 @@ async function apiPost(path, body) {
     const err = new Error(data.error || "Request failed");
     err.status = res.status;
     err.code = data.error;
+    if (data.error === "device_not_verified") { err.message = "Confirm this device with the code sent to your email, then try again."; DeviceEventEmitter.emit("ub3:device"); }
     throw err;
   }
   return data;
@@ -36,6 +38,7 @@ async function apiGet(path) {
     const err = new Error(data.error || "Request failed");
     err.status = res.status;
     err.code = data.error;
+    if (data.error === "device_not_verified") { err.message = "Confirm this device with the code sent to your email, then try again."; DeviceEventEmitter.emit("ub3:device"); }
     throw err;
   }
   return data;
@@ -48,6 +51,7 @@ async function apiDelete(path) {
     const err = new Error(data.error || "Request failed");
     err.status = res.status;
     err.code = data.error;
+    if (data.error === "device_not_verified") { err.message = "Confirm this device with the code sent to your email, then try again."; DeviceEventEmitter.emit("ub3:device"); }
     throw err;
   }
   return data;
