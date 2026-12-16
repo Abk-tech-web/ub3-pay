@@ -1,10 +1,11 @@
+import { getDeviceId } from "../utils/device";
 import { auth } from "./firebase";
 
 async function authHeader() {
   try {
     const u = auth.currentUser;
     if (!u) return {};
-    return { Authorization: "Bearer " + (await u.getIdToken()) };
+    return { Authorization: "Bearer " + (await u.getIdToken()), "x-device-id": await getDeviceId() };
   } catch (e) {
     return {};
   }

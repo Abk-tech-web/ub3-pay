@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { WalletProvider } from './src/context/WalletContext';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import RootNavigator from './src/navigation/RootNavigator';
+import DeviceGate from './src/components/DeviceGate';
 import VpnGate from './src/components/VpnGate';
 import BrandSplash from './src/components/BrandSplash';
 import { useLockReady } from './src/utils/startup';
@@ -22,6 +23,7 @@ function AppContent() {
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <RootNavigator />
       <VpnGate />
+      <DeviceGate />
       {splashDone ? null : <BrandSplash ready={ready} onDone={() => setSplashDone(true)} />}
     </View>
   );

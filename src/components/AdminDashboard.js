@@ -7,7 +7,7 @@ const MONO = Platform.OS === 'ios' ? 'Menlo' : 'monospace';
 const usd = (n) => '$' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const int = (n) => Number(n || 0).toLocaleString();
 const when = (t) => (t ? new Date(t).toLocaleString() : '-');
-const LABEL = { signin_failed: 'Failed sign-ins', bruteforce: 'Brute-force', vpn_blocked: 'VPN blocked', vpn_detected: 'VPN detected', rate_limited: 'Rate limited', blocked_ip: 'Blocked IP', blocked_address: 'Blocked address', new_country_login: 'New-country login', admin_denied: 'Admin denied', signin_ok: 'Sign-in' };
+const LABEL = { signin_failed: 'Failed sign-ins', bruteforce: 'Brute-force', vpn_blocked: 'VPN blocked', vpn_detected: 'VPN detected', rate_limited: 'Rate limited', blocked_ip: 'Blocked IP', blocked_address: 'Blocked address', new_country_login: 'New-country login', new_device_login: 'New device confirmed', device_otp_failed: 'Wrong device code', device_otp_locked: 'Device code locked', device_blocked: 'Unconfirmed device blocked', admin_denied: 'Admin denied', signin_ok: 'Sign-in' };
 const SEV = { high: C.red, medium: C.amber, low: C.blue, info: C.green };
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 
