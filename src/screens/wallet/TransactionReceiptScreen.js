@@ -59,6 +59,7 @@ export default function TransactionReceiptScreen({ navigation, route }) {
   } = route.params;
 
   const [sharing, setSharing] = useState(false);
+  const [saveState, setSaveState] = useState('idle');
   const [ready, setReady] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState(-1);
   const [box, setBox] = useState(null);
@@ -117,6 +118,33 @@ export default function TransactionReceiptScreen({ navigation, route }) {
     await Clipboard.setStringAsync(value);
     setCopiedIdx(i);
     setTimeout(() => setCopiedIdx(-1), 1400);
+  };
+
+  const onSave = async () => {
+    if (saveState === 'busy') return;
+    setSaveState('busy');
+    try {
+      const uri = await shotRef.current.capture();
+      let ML = null;
+      try { ML = require('expo-media-library'); } catch (e) { ML = null; }
+      let saved = false;
+      if (ML) {
+        try {
+          const perm = await ML.requestPermissionsAsync(true);
+          if (perm && perm.granted) { await ML.saveToLibraryAsync(uri); saved = true; }
+          else { setSaveState('denied'); setTimeout(() => setSaveState('idle'), 2600); return; }
+        } catch (e) { saved = false; }
+      }
+      if (!saved) {
+        if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Save receipt' }); setSaveState('idle'); return; }
+        setSaveState('failed'); setTimeout(() => setSaveState('idle'), 2600); return;
+      }
+      setSaveState('saved');
+      setTimeout(() => setSaveState('idle'), 2200);
+    } catch (e) {
+      setSaveState('failed');
+      setTimeout(() => setSaveState('idle'), 2600);
+    }
   };
 
   const onShare = async () => {
@@ -249,6 +277,14 @@ export default function TransactionReceiptScreen({ navigation, route }) {
               <Text style={styles.explorerLabel} numberOfLines={1} adjustsFontSizeToFit>View on Block Explorer</Text>
             </Pressable>
           ) : null}
+          <Pressable
+            style={({ pressed }) => [styles.actionBtn, styles.shareBtn, pressed && { opacity: 0.85 }, !ready && { opacity: 0.5 }]}
+            onPress={onSave}
+            disabled={saveState === 'busy' || !ready}
+          >
+            <Ionicons name={saveState === 'saved' ? 'checkmark-circle' : 'download-outline'} size={17} color={saveState === 'saved' ? '#16a34a' : p.accent} />
+            <Text style={styles.shareLabel} numberOfLines={1} adjustsFontSizeToFit>{saveState === 'busy' ? 'Saving...' : saveState === 'saved' ? 'Saved to gallery' : saveState === 'denied' ? 'Allow photo access' : saveState === 'failed' ? 'Could not save' : 'Save'}</Text>
+          </Pressable>
           <Pressable
             style={({ pressed }) => [styles.actionBtn, styles.shareBtn, pressed && { opacity: 0.85 }, !ready && { opacity: 0.5 }]}
             onPress={onShare}
