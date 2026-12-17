@@ -5,6 +5,22 @@ import { useAuth } from '../context/AuthContext';
 import { apiPost } from '../services/api';
 import { getDeviceId } from '../utils/device';
 
+// Watches every server reply. When the server refuses with device_not_verified, tell the gate to open.
+if (!global.__ub3DevWrap && typeof global.fetch === 'function') {
+  global.__ub3DevWrap = true;
+  const realFetch = global.fetch;
+  global.fetch = function () {
+    return realFetch.apply(this, arguments).then((res) => {
+      try {
+        if (res && res.status === 403) {
+          res.clone().json().then((j) => { if (j && j.error === 'device_not_verified') DeviceEventEmitter.emit('ub3:device'); }).catch(() => {});
+        }
+      } catch (e) { /* ignore */ }
+      return res;
+    });
+  };
+}
+
 const okKey = (uid) => 'ub3_dev_ok_' + String(uid || '').replace(/[^a-zA-Z0-9]/g, '');
 const MSG = { wrong_code: 'That code is not right.', code_expired: 'That code has expired. Tap Resend code.', too_many_tries: 'Too many wrong tries. Tap Resend code to get a new one.', no_code: 'Tap Resend code to get a new code.', email_failed: 'We could not send the email. Try again in a moment.', too_many_requests: 'Please wait a little, then try again.' };
 
