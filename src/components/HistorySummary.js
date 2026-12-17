@@ -1,12 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { useTheme } from '../context/ThemeContext';
 import { getUsdPrice } from '../services/rateService';
-import { fmtAmount } from '../utils/amountFormat';
 
-const GREEN = '#10b981';
-const RED = '#ef4444';
+const GREEN = '#34D399';
+const RED = '#FB7185';
 const STABLE = ['USDC', 'USDT', 'USD', 'DAI', 'BUSD', 'FDUSD'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAY = 86400000;
@@ -18,13 +17,54 @@ function isDone(it) {
   const s = String(it.status || '').toLowerCase();
   return s === 'success' || s === 'completed' || s === 'confirmed';
 }
-const usd = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ngn = (n) => '\u20A6' + fmtAmount(n, 'NGN');
+// 1,234.50 for normal sums, 1.25M for very large ones
+function money(n, sign) {
+  const v = Number(n) || 0;
+  let body;
+  if (v >= 1e9) body = (v / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  else if (v >= 1e7) body = (v / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  else body = v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return sign + body;
+}
+
+function Tile({ title, icon, inn, out, sign }) {
+  const total = inn + out;
+  const inShare = total > 0 ? Math.max(0.04, Math.min(0.96, inn / total)) : 0.5;
+  const net = inn - out;
+  return (
+    <View style={styles.tile}>
+      <View style={styles.tileHead}>
+        <View style={styles.tileIcon}><Feather name={icon} size={14} color="#fff" /></View>
+        <Text style={styles.tileTitle}>{title}</Text>
+      </View>
+
+      <View style={styles.line}>
+        <View style={[styles.dot, { backgroundColor: 'rgba(52,211,153,0.2)' }]}><Feather name="arrow-down-left" size={13} color={GREEN} /></View>
+        <Text style={styles.lineLabel}>Received</Text>
+      </View>
+      <Text style={[styles.amount, { color: GREEN }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{money(inn, sign)}</Text>
+
+      <View style={[styles.line, { marginTop: 14 }]}>
+        <View style={[styles.dot, { backgroundColor: 'rgba(251,113,133,0.2)' }]}><Feather name="arrow-up-right" size={13} color={RED} /></View>
+        <Text style={styles.lineLabel}>Sent</Text>
+      </View>
+      <Text style={[styles.amount, { color: RED }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{money(out, sign)}</Text>
+
+      <View style={styles.bar}>
+        {total > 0 ? (
+          <>
+            <View style={{ flex: inShare, backgroundColor: GREEN, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} />
+            <View style={{ flex: 1 - inShare, backgroundColor: RED, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} />
+          </>
+        ) : <View style={{ flex: 1, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 4 }} />}
+      </View>
+      <Text style={styles.net}>{total > 0 ? 'Net ' + (net >= 0 ? '+' : '-') + money(Math.abs(net), sign) : 'No activity'}</Text>
+    </View>
+  );
+}
 
 // Money in and money out, for one month or for up to the last 12 months. Swaps are not counted.
 export default function HistorySummary({ items }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => getStyles(colors), [colors]);
   const [mode, setMode] = useState('month');
   const [back, setBack] = useState(0);
   const [prices, setPrices] = useState({});
@@ -72,62 +112,63 @@ export default function HistorySummary({ items }) {
   }, [items, range, prices]);
 
   if (!items || !items.length) return null;
-
-  const Col = ({ title, icon, inn, out }) => (
-    <View style={styles.col}>
-      <View style={styles.colHead}><Feather name={icon} size={14} color={colors.violet} /><Text style={styles.colTitle}>{title}</Text></View>
-      <Text style={styles.small}>Received</Text>
-      <Text style={[styles.big, { color: GREEN }]} numberOfLines={1} adjustsFontSizeToFit>{inn}</Text>
-      <Text style={[styles.small, { marginTop: 10 }]}>Sent</Text>
-      <Text style={[styles.big, { color: RED }]} numberOfLines={1} adjustsFontSizeToFit>{out}</Text>
-    </View>
-  );
+  const canBack = mode === 'month' && back < 11;
+  const canFwd = mode === 'month' && back > 0;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.seg}>
-        {[['month', 'Monthly'], ['all', 'All time']].map(([k, label]) => (
-          <Pressable key={k} onPress={() => setMode(k)} style={[styles.segItem, mode === k && { backgroundColor: colors.violet }]}>
-            <Text style={[styles.segText, mode === k && { color: '#fff' }]}>{label}</Text>
-          </Pressable>
-        ))}
+    <LinearGradient colors={['#1C0F45', '#331684', '#4C22B5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
+      <View style={styles.top}>
+        <Text style={styles.title}>Money in and out</Text>
+        <View style={styles.seg}>
+          {[['month', 'Monthly'], ['all', 'All time']].map(([k, label]) => (
+            <Pressable key={k} onPress={() => setMode(k)} style={[styles.segItem, mode === k && styles.segOn]}>
+              <Text style={[styles.segText, mode === k && { color: '#3B1A8C' }]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
+
       <View style={styles.nav}>
-        {mode === 'month' ? (
-          <Pressable onPress={() => setBack((b) => Math.min(11, b + 1))} disabled={back >= 11} hitSlop={10} style={{ opacity: back >= 11 ? 0.3 : 1 }}>
-            <Feather name="chevron-left" size={20} color={colors.textPrimary} />
-          </Pressable>
-        ) : <View style={{ width: 20 }} />}
+        <Pressable onPress={() => canBack && setBack((b) => Math.min(11, b + 1))} hitSlop={8} style={[styles.navBtn, !canBack && { opacity: mode === 'month' ? 0.3 : 0 }]}>
+          <Feather name="chevron-left" size={18} color="#fff" />
+        </Pressable>
         <Text style={styles.navText}>{range.label}</Text>
-        {mode === 'month' ? (
-          <Pressable onPress={() => setBack((b) => Math.max(0, b - 1))} disabled={back <= 0} hitSlop={10} style={{ opacity: back <= 0 ? 0.3 : 1 }}>
-            <Feather name="chevron-right" size={20} color={colors.textPrimary} />
-          </Pressable>
-        ) : <View style={{ width: 20 }} />}
+        <Pressable onPress={() => canFwd && setBack((b) => Math.max(0, b - 1))} hitSlop={8} style={[styles.navBtn, !canFwd && { opacity: mode === 'month' ? 0.3 : 0 }]}>
+          <Feather name="chevron-right" size={18} color="#fff" />
+        </Pressable>
       </View>
-      <View style={styles.cols}>
-        <Col title="Naira" icon="credit-card" inn={ngn(t.ngnIn)} out={ngn(t.ngnOut)} />
-        <View style={styles.divider} />
-        <Col title="Crypto" icon="layers" inn={usd(t.cIn)} out={usd(t.cOut)} />
+
+      <View style={styles.tiles}>
+        <Tile title="Naira" icon="credit-card" inn={t.ngnIn} out={t.ngnOut} sign={'\u20A6'} />
+        <Tile title="Crypto" icon="layers" inn={t.cIn} out={t.cOut} sign="$" />
       </View>
-      <Text style={styles.foot}>Crypto is shown in dollars at today's prices. Swaps are not counted.</Text>
-    </View>
+
+      <Text style={styles.foot}>Crypto is valued in dollars at today's prices. Swaps are not counted.</Text>
+    </LinearGradient>
   );
 }
 
-const getStyles = (colors) => StyleSheet.create({
-  card: { backgroundColor: colors.bgCard, borderRadius: 24, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: 'rgba(124,58,237,0.16)' },
-  seg: { flexDirection: 'row', alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.border, borderRadius: 20, padding: 3 },
-  segItem: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 17 },
-  segText: { color: colors.textSecondary, fontSize: 13, fontWeight: '800' },
-  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, marginBottom: 12 },
-  navText: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
-  cols: { flexDirection: 'row', alignItems: 'stretch' },
-  col: { flex: 1 },
-  colHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 },
-  colTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '800' },
-  small: { color: colors.textSecondary, fontSize: 12 },
-  big: { fontSize: 19, fontWeight: '800', marginTop: 2 },
-  divider: { width: 1, backgroundColor: colors.border, marginHorizontal: 14 },
-  foot: { color: colors.textSecondary, fontSize: 11, marginTop: 14 },
+const styles = StyleSheet.create({
+  card: { borderRadius: 26, padding: 16, marginBottom: 16, overflow: 'hidden' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  seg: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 18, padding: 3 },
+  segItem: { paddingHorizontal: 13, paddingVertical: 6, borderRadius: 15 },
+  segOn: { backgroundColor: '#fff' },
+  segText: { color: 'rgba(255,255,255,0.85)', fontSize: 12.5, fontWeight: '800' },
+  nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 14 },
+  navBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  navText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, backgroundColor: 'rgba(255,255,255,0.09)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', borderRadius: 20, padding: 14 },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
+  tileIcon: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
+  tileTitle: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  dot: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  lineLabel: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '600' },
+  amount: { fontSize: 21, fontWeight: '800', marginTop: 5 },
+  bar: { flexDirection: 'row', height: 6, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
+  net: { color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', marginTop: 8 },
+  foot: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 14, lineHeight: 15 },
 });
