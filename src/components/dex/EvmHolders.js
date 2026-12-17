@@ -6,7 +6,7 @@ import { getEvmHolders } from '../../services/dexService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
-const EXPLORER = { base: 'https://basescan.org/address/', bsc: 'https://bscscan.com/address/' };
+const EXPLORER = { base: 'https://basescan.org/address/', bsc: 'https://bscscan.com/address/', robinhood: 'https://robinhoodchain.blockscout.com/address/' };
 const short = (a) => a.slice(0, 6) + '...' + a.slice(-4);
 function amt(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';

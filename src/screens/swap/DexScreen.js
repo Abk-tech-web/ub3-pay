@@ -55,13 +55,13 @@ function Wordmark({ styles }) {
   );
 }
 
-const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
+const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain'], ['robinhood', 'Robinhood']];
 const TABS = [['trending', 'Trending', 'zap', '#7DD3FC'], ['gainers', 'Gainers', 'trending-up', '#10B981'], ['losers', 'Losers', 'trending-down', '#F43F5E'], ['watch', 'Watchlist', 'star', '#FBBF24']];
 const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Wallet', 'Your holdings', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
 
 // last lists seen, so a chain opens instantly while a fresh copy loads
 const MEM = {};
-const SUBTITLE = { solana: 'Trade Solana tokens from your wallet', base: 'Trade Base tokens from your wallet', bsc: 'Trade BNB Chain tokens from your wallet' };
+const SUBTITLE = { solana: 'Trade Solana tokens from your wallet', base: 'Trade Base tokens from your wallet', bsc: 'Trade BNB Chain tokens from your wallet', robinhood: 'Trade Robinhood Chain memecoins from your wallet' };
 
 export default function DexScreen({ navigation }) {
   const wallet = useImportedWallet();
@@ -166,7 +166,7 @@ export default function DexScreen({ navigation }) {
   // warm the other chains in the background so switching is instant
   useEffect(() => {
     const t = setTimeout(() => {
-      ['solana', 'base', 'bsc'].forEach((c) => { if (!MEM[c + ':trending']) getMarket(c, 'trending').then((r) => { if ((r.tokens || []).length) MEM[c + ':trending'] = r.tokens; }).catch(() => {}); });
+      ['solana', 'base', 'bsc', 'robinhood'].forEach((c) => { if (!MEM[c + ':trending']) getMarket(c, 'trending').then((r) => { if ((r.tokens || []).length) MEM[c + ':trending'] = r.tokens; }).catch(() => {}); });
     }, 1500);
     return () => clearTimeout(t);
   }, []);
@@ -349,7 +349,7 @@ export default function DexScreen({ navigation }) {
       {loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : chain === 'robinhood' ? 'Trade with USDG or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
 <View style={{ marginTop: 48, alignItems: 'center' }}><ActivityIndicator color={colors.violet} /></View></ScrollView> : (
@@ -357,7 +357,7 @@ export default function DexScreen({ navigation }) {
           ListHeaderComponent={<>{top}
       <View style={styles.listHead}>
         <Text style={[styles.heading, serif]}>{heading}</Text>
-        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
+        <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : chain === 'robinhood' ? 'Trade with USDG or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
 </>}
@@ -404,7 +404,7 @@ const getStyles = (colors) => StyleSheet.create({
   subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 8, letterSpacing: 0.3 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 50, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
-  chains: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  chains: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
   chainOn: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(125,211,252,0.7)' },
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },

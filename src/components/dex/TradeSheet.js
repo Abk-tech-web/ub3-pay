@@ -377,7 +377,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         <Coin token={token} size={38} ring={GOLD} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.title, serif]} numberOfLines={1}>{heading}</Text>
-          <Text style={styles.dim} numberOfLines={1}>{(chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : 'BNB Chain') + '  ·  ' + formatPrice(token.usdPrice)}</Text>
+          <Text style={styles.dim} numberOfLines={1}>{(chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : chain === 'robinhood' ? 'Robinhood Chain' : 'BNB Chain') + '  ·  ' + formatPrice(token.usdPrice)}</Text>
         </View>
         <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Feather name="x" size={18} color={p.sub} /></Pressable>
       </View>
@@ -406,7 +406,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   const payCoin = <TokenIcon symbol={paySym} size={28} />;
   const tokenCoin = <Coin token={token} size={28} />;
-  const chainName = chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : 'BNB Chain';
+  const chainName = chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : chain === 'robinhood' ? 'Robinhood Chain' : 'BNB Chain';
 
   let body;
   if (placed) {
@@ -446,7 +446,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
         {receipt.txHash ? (
           <Pressable onPress={() => Linking.openURL(receipt.explorer || 'https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>
-            <Text style={styles.link}>{chain === 'solana' ? 'View on Solscan' : chain === 'base' ? 'View on Basescan' : 'View on BscScan'}</Text>
+            <Text style={styles.link}>{chain === 'solana' ? 'View on Solscan' : chain === 'base' ? 'View on Basescan' : chain === 'robinhood' ? 'View on explorer' : 'View on BscScan'}</Text>
           </Pressable>
         ) : null}
         <Pressable onPress={onClose} style={[styles.button, { alignSelf: 'stretch', backgroundColor: c.violet }]}>

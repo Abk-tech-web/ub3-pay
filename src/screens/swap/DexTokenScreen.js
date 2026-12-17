@@ -28,7 +28,7 @@ export default function DexTokenScreen({ route, navigation }) {
   const { mint } = route.params;
   const chain = route.params.chain || 'solana';
   const evm = chain !== 'solana';
-  const chainName = chain === 'base' ? 'Base' : 'BNB Chain';
+  const chainName = chain === 'base' ? 'Base' : chain === 'robinhood' ? 'Robinhood Chain' : 'BNB Chain';
   const { user } = useAuth();
   const { refreshPortfolio } = useWallet();
   const [token, setToken] = useState(route.params.token || null);

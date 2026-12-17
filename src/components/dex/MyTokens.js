@@ -154,7 +154,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.symbolRow}>
                   <Text style={styles.symbol} numberOfLines={1}>{t.symbol}</Text>
-                  {t.chain && t.chain !== 'solana' ? <Text style={styles.sub}>{t.chain === 'base' ? 'Base' : 'BNB'}</Text> : null}
+                  {t.chain && t.chain !== 'solana' ? <Text style={styles.sub}>{t.chain === 'base' ? 'Base' : t.chain === 'robinhood' ? 'Robinhood' : 'BNB'}</Text> : null}
                   {t.verified === true ? <Feather name="check-circle" size={13} color={colors.violet} /> : null}
                   {t.verified === false ? <Feather name="alert-triangle" size={13} color={colors.warning} /> : null}
                 </View>
