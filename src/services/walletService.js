@@ -8,6 +8,8 @@ import { getUsdPrice, getAllUsdPrices } from './rateService';
 import { estimateWithdrawalFee } from './feeService';
 import { apiPost, apiGet } from './api';
 import { auth } from './firebase';
+import { DeviceEventEmitter } from 'react-native';
+import { getDeviceId } from '../utils/device';
 
 // Mock per-chain holdings - one entry per supported chain so the whole
 // 15-chain lineup is visible. Swap these for real balances once a wallet
@@ -123,6 +125,7 @@ export async function sendCrypto(uid, chainId, symbol, toAddress, amount, isMax,
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      'x-device-id': await getDeviceId(),
     },
     body: JSON.stringify({ chainId, symbol, toAddress, toUb3Id, amount: Number(amount), isMax: !!isMax, pin }),
   });
@@ -130,6 +133,7 @@ export async function sendCrypto(uid, chainId, symbol, toAddress, amount, isMax,
   if (!response.ok) {
     const err = new Error(data.message || data.error || 'Send failed');
     err.code = data.error;
+    if (data.error === 'device_not_verified') { err.message = 'Confirm this device with the code sent to your email, then try again.'; DeviceEventEmitter.emit('ub3:device'); }
     throw err;
   }
   return { id: 'tx_' + data.txHash, status: 'processing', txHash: data.txHash };
