@@ -581,8 +581,6 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             {quote ? (
               <Rise k={quote.quoteId}>
                 {line('Rate', '1 ' + quote.fromSymbol + ' ≈ ' + num(quote.toAmount / quote.fromAmount, 8) + ' ' + quote.toSymbol)}
-                {line('Fee, already included', quote.feeLabel)}
-                {line('Lost to price and fees', quote.impactPct + '%', quote.impactPct > 3 ? DOWN : null)}
                 <QuoteTimer expiresAt={quote.expiresAt} color={GOLD} track={p.keyEdge} />
               </Rise>
             ) : (
