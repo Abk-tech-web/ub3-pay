@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { View, Text, StyleSheet, Switch, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Switch, Pressable, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { biometricAvailable, biometricLabel, authenticate, getBioPref, setBioPref } from '../../services/biometric';
+import { biometricAvailable, biometricLabel, authenticate, getBioPref, setBioPref, getPayBio, savePayPin, clearPayPin, getLockOff, setLockOff } from '../../services/biometric';
+import PinPad from '../../components/PinPad';
+import { apiPost } from '../../services/api';
 
 const SHADOW = '#2a1260';
 
@@ -18,6 +20,11 @@ export default function SecuritySettingsScreen({ navigation }) {
   const [label, setLabel] = useState('Biometrics');
   const [on, setOn] = useState(false);
   const [ready, setReady] = useState(false);
+  const [payOn, setPayOn] = useState(false);
+  const [lockOff, setLockOffState] = useState(false);
+  const [pinFor, setPinFor] = useState(null);
+  const [pinErr, setPinErr] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: false });
@@ -28,11 +35,15 @@ export default function SecuritySettingsScreen({ navigation }) {
     (async () => {
       const a = await biometricAvailable();
       const pref = uid ? await getBioPref(uid) : null;
+      const pp = uid ? await getPayBio(uid) : null;
+      const lo = uid ? await getLockOff(uid) : null;
       const l = a ? await biometricLabel() : 'Biometrics';
       if (!alive) return;
       setAvail(a);
       setLabel(l);
       setOn(a && pref === '1');
+      setPayOn(a && pp === '1');
+      setLockOffState(lo === '1');
       setReady(true);
     })();
     return () => { alive = false; };
@@ -52,6 +63,37 @@ export default function SecuritySettingsScreen({ navigation }) {
   };
 
   const bioIcon = label.indexOf('Face') === 0 ? 'smile' : 'unlock';
+
+  const onPayToggle = async (v) => {
+    if (!uid) return;
+    if (!v) { await clearPayPin(uid); setPayOn(false); return; }
+    const ok = await authenticate('Confirm to approve payments with ' + label);
+    if (!ok) return;
+    setPinErr('');
+    setPinFor('pay');
+  };
+  const onLockToggle = (v) => {
+    if (!uid) return;
+    if (v) { setLockOff(uid, '0'); setLockOffState(false); return; }
+    Alert.alert('Turn off the app lock?', 'Anyone who opens your phone can then open UB3 Pay. Payments will still ask for your PIN.', [
+      { text: 'Keep it on', style: 'cancel' },
+      { text: 'Turn off', style: 'destructive', onPress: () => { setPinErr(''); setPinFor('lock'); } },
+    ]);
+  };
+  const onPinDone = async (pin) => {
+    setPinBusy(true);
+    try {
+      await apiPost('/pin/verify', { pin: pin });
+    } catch (e) {
+      setPinBusy(false);
+      setPinErr('Wrong PIN. Try again.');
+      return;
+    }
+    if (pinFor === 'pay') { const saved = await savePayPin(uid, pin); setPayOn(!!saved); }
+    if (pinFor === 'lock') { await setLockOff(uid, '1'); setLockOffState(true); }
+    setPinBusy(false);
+    setPinFor(null);
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -85,6 +127,32 @@ export default function SecuritySettingsScreen({ navigation }) {
           </View>
         </View>
 
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={[styles.iconTile, { backgroundColor: 'rgba(52,211,153,0.16)' }]}>
+              <Feather name="check-circle" size={20} color={colors.violet} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Approve payments with {label}</Text>
+              <Text style={styles.rowSub}>{avail ? 'Skip typing your PIN when you send, swap or trade.' : 'Not available. Set up a fingerprint or face unlock in your phone settings first.'}</Text>
+            </View>
+            <Switch value={payOn} onValueChange={onPayToggle} disabled={!ready || !avail} trackColor={{ true: colors.violet, false: colors.border }} thumbColor="#FFFFFF" />
+          </View>
+        </View>
+
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={[styles.iconTile, { backgroundColor: 'rgba(251,146,60,0.16)' }]}>
+              <Feather name="lock" size={20} color={colors.violet} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Lock app on open</Text>
+              <Text style={styles.rowSub}>{lockOff ? 'Off. UB3 Pay opens without a PIN until you turn this back on.' : 'On. UB3 Pay asks for your PIN or ' + label + ' when you open it.'}</Text>
+            </View>
+            <Switch value={!lockOff} onValueChange={onLockToggle} disabled={!ready} trackColor={{ true: colors.violet, false: colors.border }} thumbColor="#FFFFFF" />
+          </View>
+        </View>
+
         <Pressable
           style={({ pressed }) => [styles.card, styles.row, pressed && { opacity: 0.85 }]}
           onPress={() => navigation.navigate('PinSetup')}
@@ -102,10 +170,19 @@ export default function SecuritySettingsScreen({ navigation }) {
         <View style={styles.note}>
           <Feather name="shield" size={16} color={colors.violet} />
           <Text style={styles.noteText}>
-            The app locks when you open it, and again after you leave it for about 30 seconds. Your PIN always works as a backup.
+            {lockOff ? 'The app lock is off. Payments still need your PIN or ' + label + '.' : 'The app locks when you open it, and again after you leave it for about 30 seconds. Your PIN always works as a backup.'}
           </Text>
         </View>
       </ScrollView>
+      <PinPad
+        visible={!!pinFor}
+        title="Confirm your PIN"
+        subtitle={pinFor === 'lock' ? 'Enter your PIN to turn off the app lock' : 'Enter your PIN to turn this on'}
+        error={pinErr}
+        busy={pinBusy}
+        onComplete={onPinDone}
+        onCancel={() => { setPinFor(null); setPinErr(''); }}
+      />
     </SafeAreaView>
   );
 }

@@ -3,7 +3,9 @@ import { Modal, View, Text, Pressable, StyleSheet, Animated, Easing, Vibration }
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ActivityIndicator from './UB3Loader';
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
+import { biometricAvailable, authenticate, getPayBio, readPayPin, clearPayPin } from '../services/biometric';
 import { usePalette, Glow, PinDots, PinKey, serifFont, lightFont } from './PinParts';
 
 const ROWS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', 'del']];
@@ -14,12 +16,44 @@ export default function PinPad({ visible, title, subtitle, error, busy, onComple
   const [digits, setDigits] = useState('');
   const [flash, setFlash] = useState(false);
   const shake = useRef(new Animated.Value(0)).current;
+  const { user } = useAuth();
+  const uid = user && user.uid;
+  // biometric approval only on the "approve this payment" PIN screens
+  const payMode = !!visible && title === 'Enter PIN' && /approve this payment/.test(subtitle || '');
+  const [payBio, setPayBio] = useState(false);
+  const usedStored = useRef(false);
+  const triedAuto = useRef(false);
+  const tryBio = async () => {
+    if (!uid) return;
+    const ok = await authenticate('Approve this payment');
+    if (!ok) return;
+    const stored = await readPayPin(uid);
+    if (stored && /^\d{4}$/.test(stored)) { usedStored.current = true; if (onComplete) onComplete(stored); }
+  };
+  useEffect(() => {
+    if (!payMode || !uid) { setPayBio(false); triedAuto.current = false; return undefined; }
+    let alive = true;
+    (async () => {
+      const on = await getPayBio(uid);
+      const av = await biometricAvailable();
+      const has = await readPayPin(uid);
+      if (!alive) return;
+      const ok = on === '1' && av && !!has;
+      setPayBio(ok);
+      if (ok && !triedAuto.current) { triedAuto.current = true; tryBio(); }
+    })();
+    return () => { alive = false; };
+  }, [payMode, uid]);
 
   useEffect(() => {
     setDigits('');
   }, [visible, title]);
 
   useEffect(() => {
+    if (error && usedStored.current && uid) {
+      usedStored.current = false;
+      if (/PIN|Wrong|attempts/i.test(String(error))) { clearPayPin(uid); setPayBio(false); }
+    }
     if (!error) return;
     Vibration.vibrate(120);
     setFlash(true);
@@ -80,7 +114,16 @@ export default function PinPad({ visible, title, subtitle, error, busy, onComple
             {ROWS.map((row, i) => (
               <View key={i} style={styles.padRow}>
                 {row.map((k, j) => {
-                  if (k === '') return <View key={j} style={{ width: KEY, height: KEY }} />;
+                  if (k === '') {
+                    if (payBio && j === 0) {
+                      return (
+                        <PinKey key={j} p={p} size={KEY} onPress={tryBio}>
+                          <MaterialCommunityIcons name="fingerprint" size={30} color={p.accent} />
+                        </PinKey>
+                      );
+                    }
+                    return <View key={j} style={{ width: KEY, height: KEY }} />;
+                  }
                   if (k === 'del') {
                     return (
                       <PinKey key={j} p={p} size={KEY} plain onPress={() => press('del')}>

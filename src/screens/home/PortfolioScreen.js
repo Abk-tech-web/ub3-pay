@@ -2,7 +2,7 @@ import AnimatedCard from '../../components/AnimatedCard';
 import React, { useEffect } from 'react';
 import { View, Text, FlatList, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import ActionButton from '../../components/ActionButton';
 import { spacing } from '../../config/theme';
 import { useTheme } from '../../context/ThemeContext';
@@ -70,10 +70,23 @@ export default function PortfolioScreen({ navigation }) {
             </View>
           </>
         }
-        data={[{ symbol: 'NGN', balance: portfolio.ngnBalance ?? 0 }, ...groupAssetsBySymbol(portfolio.assets || [])]}
+        data={[{ symbol: 'NGN', balance: portfolio.ngnBalance ?? 0 }, ...(portfolio.own ? [{ symbol: 'OWN', own: portfolio.own }] : []), ...groupAssetsBySymbol(portfolio.assets || [])]}
         keyExtractor={(item, i) => `${item.chainId}-${item.symbol}-${i}`}
         renderItem={({ item, index }) => (
-          item.symbol === 'NGN' ? (<AnimatedCard index={index} style={styles.assetCard}><NgnListItem balance={item.balance} onPress={() => navigation.navigate('NairaDetail')} /></AnimatedCard>) : (<AnimatedCard index={index} style={styles.assetCard}><AssetListItem asset={item} onPress={() => navigation.navigate('AssetDetail', { asset: item })} /></AnimatedCard>)
+          item.symbol === 'OWN' ? (
+            <AnimatedCard index={index} style={styles.assetCard}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(124,58,237,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="wallet" size={22} color={colors.violet} />
+                </View>
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>Your own wallet</Text>
+                  <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 3 }} numberOfLines={1}>{'SOL ' + Number(item.own.sol || 0).toFixed(4) + '  \u00B7  ' + String(item.own.address).slice(0, 4) + '...' + String(item.own.address).slice(-4)}</Text>
+                </View>
+                <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>{'$' + Number(item.own.usd || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+              </View>
+            </AnimatedCard>
+          ) : item.symbol === 'NGN' ? (<AnimatedCard index={index} style={styles.assetCard}><NgnListItem balance={item.balance} onPress={() => navigation.navigate('NairaDetail')} /></AnimatedCard>) : (<AnimatedCard index={index} style={styles.assetCard}><AssetListItem asset={item} onPress={() => navigation.navigate('AssetDetail', { asset: item })} /></AnimatedCard>)
         )}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={<EmptyState title="No assets yet" subtitle="Deposit crypto or buy with Naira to get started." />}

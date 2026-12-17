@@ -442,7 +442,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         <Pop><View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View></Pop>
         <Text style={styles.dim}>{receipt.pending ? 'Submitted. You should receive about' : 'You received'}</Text>
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
-        {receipt.pending ? <Text style={[styles.dim, { textAlign: 'center', marginTop: 6, paddingHorizontal: 16 }]}>Confirming on the network. It shows in your Token wallet in a few seconds, and you get a notification when it is done.</Text> : null}
+        {receipt.pending ? <Text style={[styles.dim, { textAlign: 'center', marginTop: 6, paddingHorizontal: 16 }]}>Confirming on the network. It shows in your Wallet in a few seconds, and you get a notification when it is done.</Text> : null}
         <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0 }]}>{line('Paid', num(receipt.fromAmount) + ' ' + receipt.fromSymbol)}</View>
         {receipt.txHash ? (
           <Pressable onPress={() => Linking.openURL(receipt.explorer || 'https://solscan.io/tx/' + receipt.txHash)} style={{ padding: 14 }}>

@@ -35,6 +35,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
   const styles = getStyles(colors);
   const { direction, symbol, amount, quote } = route.params ?? {};
   const isC2c = direction === 'crypto_to_crypto' || !!(quote && quote.ngn);
+  const isCross = !!(isC2c && quote && !quote.ngn && quote.fromNetwork && quote.toNetwork && quote.fromNetwork !== quote.toNetwork);
   const { user } = useAuth();
   const { adjustNgnBalance, adjustCryptoBalance, addActivity, refreshPortfolio } = useWallet();
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
   const [pinBusy, setPinBusy] = useState(false);
   const [pinErrCode, setPinErrCode] = useState('');
   const [phase, setPhase] = useState('idle');
+  const [submitted, setSubmitted] = useState(false);
   const calc = () => (isC2c && quote ? Math.max(0, Math.ceil((quote.expiresAt - Date.now()) / 1000)) : 0);
   const [secs, setSecs] = useState(calc());
 
@@ -60,12 +62,38 @@ export default function SwapConfirmationScreen({ route, navigation }) {
     setPhase('processing');
     try {
       const execRes = await swapService.executeCryptoToCrypto(quote.quoteId, pin);
-      if (execRes && execRes.pending) {
+      if (execRes && execRes.pending && isCross) {
         setPinBusy(false);
         setGateOpen(false);
         setPhase('idle');
         if (refreshPortfolio && user) refreshPortfolio(user.uid);
-        Alert.alert('Swap in progress', 'Your ' + quote.fromSymbol + ' has been sent. Your ' + quote.toSymbol + ' will arrive shortly and we will notify you.', [{ text: 'OK', onPress: () => navigation.popToTop() }]);
+        Alert.alert('Bridging in progress', 'Your ' + quote.fromSymbol + ' is on its way across. Your ' + quote.toSymbol + ' will arrive in a few minutes and we will notify you.', [{ text: 'OK', onPress: () => navigation.popToTop() }]);
+        return;
+      }
+      if (execRes && execRes.pending) {
+        setPinBusy(false);
+        setGateOpen(false);
+        setSubmitted(true);
+        if (refreshPortfolio && user) refreshPortfolio(user.uid);
+        setPhase('success');
+        Vibration.vibrate([0, 70, 90, 70]);
+        await new Promise((resolve) => setTimeout(resolve, 1300));
+        setTimeout(() => { setPhase('idle'); setSubmitted(false); }, 700);
+        navigation.replace('TransactionReceipt', {
+          amountPrefix: '+ ',
+          amount: formatCrypto(quote.toAmount, quote.toSymbol),
+          topRightLabel: 'Swap submitted',
+          topRightIcon: 'swap-horizontal-outline',
+          rows: [
+            { label: 'Type', value: 'Crypto Swap' },
+            { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
+            { label: 'Receiving', value: formatCrypto(quote.toAmount, quote.toSymbol) + ' ' + quote.toSymbol },
+            { label: 'Fee', value: (quote.feeLabel || (quote.feePct + '%')) + ' (included)' },
+            { label: 'Status', value: 'Submitted. Confirming on the network' },
+          ],
+          date: new Date().toISOString(),
+          status: 'success',
+        });
         return;
       }
       setPinBusy(false);
@@ -222,7 +250,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
         onSubmit={onPin}
         onCancel={() => setGateOpen(false)}
       />
-      <ProcessingOverlay visible={phase !== 'idle'} phase={phase} title={phase === 'success' ? 'Swap complete' : 'Swapping'} />
+      <ProcessingOverlay visible={phase !== 'idle'} phase={phase} title={phase === 'success' ? (submitted ? 'Swap submitted' : 'Swap complete') : (isCross ? 'Bridging' : 'Swapping')} />
     </SafeAreaView>
   );
 }

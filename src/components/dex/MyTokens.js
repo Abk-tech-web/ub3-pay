@@ -71,10 +71,10 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         </Svg>
         <Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} style={{ position: 'absolute', top: -110, left: -90 }} />
         <View style={styles.heroHead}>
-          <View style={styles.walletBadge}><Ionicons name="wallet-outline" size={18} color={GOLD} /></View>
+          <View style={styles.walletBadge}><Ionicons name="wallet" size={20} color={GOLD} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.heroTitle, serif]}>Token wallet</Text>
-            <Text style={styles.heroSmall}>Every token you buy in Dex is kept here</Text>
+            <Text style={[styles.heroTitle, serif]}>Wallet</Text>
+            <Text style={styles.heroSmall}>Everything you hold on UB3 Exchange</Text>
           </View>
         </View>
         <Text style={styles.heroLabel}>Total value</Text>

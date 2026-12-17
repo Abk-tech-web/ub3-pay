@@ -15,11 +15,11 @@ import MyTokens from '../../components/dex/MyTokens';
 import ImportWallet from '../../components/dex/ImportWallet';
 import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
-import { getMarket, getPortfolio, getWatchlist, searchTokens, formatPrice, formatCompact } from '../../services/dexService';
+import { getMarket, getPortfolio, getWatchlist, searchTokens, getEvmToken, formatPrice, formatCompact } from '../../services/dexService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
-// Last portfolio per wallet, so the Token wallet opens at once and refreshes behind the scenes.
+// Last portfolio per wallet, so the Wallet opens at once and refreshes behind the scenes.
 const PMEM = {};
 
 // UB3 Exchange wordmark: letters rise in once, a live dot keeps pulsing.
@@ -56,7 +56,7 @@ function Wordmark({ styles }) {
 
 const CHAINS = [['solana', 'Solana'], ['base', 'Base'], ['bsc', 'BNB Chain']];
 const TABS = [['trending', 'Trending', 'zap', '#7DD3FC'], ['gainers', 'Gainers', 'trending-up', '#10B981'], ['losers', 'Losers', 'trending-down', '#F43F5E'], ['watch', 'Watchlist', 'star', '#FBBF24']];
-const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Token wallet', 'Your tokens', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
+const MODES = [['market', 'Market', 'Buy and sell', 'bar-chart-2'], ['mine', 'Wallet', 'Your holdings', 'wallet'], ['community', 'Communities', 'Follow traders', 'users']];
 
 // last lists seen, so a chain opens instantly while a fresh copy loads
 const MEM = {};
@@ -75,7 +75,7 @@ export default function DexScreen({ navigation }) {
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(true);
   const pKey = wallet.active && wallet.address ? wallet.address : 'ub3';
-  // The Token wallet has its own data, so opening it never shows market tokens for a moment.
+  // The Wallet has its own data, so opening it never shows market tokens for a moment.
   const [pf, setPf] = useState(() => PMEM.ub3 || null);
   const [pfError, setPfError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -138,9 +138,10 @@ export default function DexScreen({ navigation }) {
     const off = navigation.addListener('focus', load);
     return off;
   }, [navigation]);
-  const remote = !!q && chain === 'solana' && !mineMode;
+  const evmPaste = !!q && chain !== 'solana' && !mineMode && /^0x[0-9a-fA-F]{40}$/.test(String(q).trim());
+  const remote = (!!q && chain === 'solana' && !mineMode) || evmPaste;
 
-  // Token wallet data: show what we already have at once, refresh quietly.
+  // Wallet data: show what we already have at once, refresh quietly.
   useEffect(() => {
     if (!mineMode) return undefined;
     let alive = true;
@@ -178,7 +179,7 @@ export default function DexScreen({ navigation }) {
     if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
-      (remote ? searchTokens(q) : tab === 'watch' ? getWatchlist() : getMarket(chain, tab))
+      (evmPaste ? getEvmToken(chain, String(q).trim()).then((r) => ({ tokens: r && r.token ? [Object.assign({ chain: chain }, r.token)] : [] })) : remote ? searchTokens(q) : tab === 'watch' ? getWatchlist() : getMarket(chain, tab))
         .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && tab !== 'watch' && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });
@@ -223,7 +224,7 @@ export default function DexScreen({ navigation }) {
     );
   };
 
-  const heading = q ? 'Results' : mineMode ? 'Token wallet' : TABS.find((x) => x[0] === tab)[1];
+  const heading = q ? 'Results' : mineMode ? 'Wallet' : TABS.find((x) => x[0] === tab)[1];
   const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : mineMode ? 'You have not bought any tokens yet. Switch to Market and make your first trade.' : tab === 'watch' ? 'Your watchlist is empty. Open any token and tap the star to keep it here.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
 
   const top = (
@@ -234,7 +235,7 @@ export default function DexScreen({ navigation }) {
           const on = mode === k;
           return (
             <Pressable key={k} onPress={() => pick(k, i)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
-              {icon === 'wallet' ? <Ionicons name="wallet-outline" size={20} color={on ? colors.violet : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
+              {icon === 'wallet' ? <Ionicons name={on ? 'wallet' : 'wallet-outline'} size={21} color={on ? colors.violet : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               <Text style={[styles.tileCaption, on && { color: colors.violet }]} numberOfLines={1}>{caption}</Text>
             </Pressable>
@@ -289,7 +290,7 @@ export default function DexScreen({ navigation }) {
           <Feather name="search" size={18} color={GOLD} />
           <TextInput
             style={styles.input}
-            placeholder={chain === 'solana' ? 'Search name or paste an address' : 'Filter this list by name'}
+            placeholder={chain === 'solana' ? 'Search name or paste an address' : 'Search name or paste a contract address'}
             placeholderTextColor="rgba(255,255,255,0.55)"
             autoCapitalize="none"
             autoCorrect={false}
@@ -313,7 +314,7 @@ export default function DexScreen({ navigation }) {
         <View style={styles.heroTop}>
           <Pressable onPress={() => { go('market'); setQuery(''); }} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.slimTitle, serif]}>{mineMode ? 'Token wallet' : 'Communities'}</Text>
+            <Text style={[styles.slimTitle, serif]}>{mineMode ? 'Wallet' : 'Communities'}</Text>
             <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallets' : 'Follow traders and copy their ideas'}</Text>
           </View>
           {mineMode && !wallet.active ? <CalendarButton stamp={reload} /> : null}

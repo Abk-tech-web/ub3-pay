@@ -3,7 +3,7 @@ import { View, AppState, BackHandler, StyleSheet } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import * as walletService from '../services/walletService';
-import { getPinCache, setPinCache } from '../services/biometric';
+import { getPinCache, setPinCache, getLockOff } from '../services/biometric';
 import { setLockReady } from '../utils/startup';
 import LockScreen from './LockScreen';
 import AnnouncementPopup from './AnnouncementPopup';
@@ -14,6 +14,7 @@ const LOCK_AFTER_MS = 30000;
 const slow = (ms) => new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), ms));
 
 async function shouldLock(uid) {
+  if (uid && (await getLockOff(uid)) === '1') return false;
   const cached = await getPinCache(uid);
   if (cached === '1') return true;
   try {

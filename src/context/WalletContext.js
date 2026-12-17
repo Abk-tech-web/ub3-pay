@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as walletService from '../services/walletService';
 import { getMidMarketUsdToNgn } from '../services/rateService';
 import { apiGet } from '../services/api';
+import { loadWallet } from '../services/importedWallet';
 import { useAuth } from './AuthContext';
 
 const WalletContext = createContext(null);
@@ -70,7 +71,8 @@ export function WalletProvider({ children }) {
       if (c && c.uid === uid && c.data) setPortfolio((p) => (p.assets && p.assets.length ? p : { ...p, ...c.data }));
     } catch (e) {}
     try {
-      const [p, usdNgn, ngnRes] = await Promise.all([walletService.getPortfolio(uid), getMidMarketUsdToNgn(), apiGet('/ngn-balance').catch(() => null)]);
+      const [p, usdNgn, ngnRes, ownRes] = await Promise.all([walletService.getPortfolio(uid), getMidMarketUsdToNgn(), apiGet('/ngn-balance').catch(() => null), (async () => { try { const w = await loadWallet(); return w && w.address ? await apiGet('/portfolio/own?address=' + w.address) : null; } catch (e) { return null; } })()]);
+      const ownUsd = ownRes && Number(ownRes.usd) > 0 ? Number(ownRes.usd) : 0;
       const assets = p.assets;
       const totalUsd = assets.reduce((sum, a) => sum + a.usdValue, 0);
       let ngn = ngnBalanceRef.current;
@@ -80,7 +82,7 @@ export function WalletProvider({ children }) {
       }
       const cryptoUsd = totalUsd;
       const allUsd = cryptoUsd + (usdNgn > 0 ? ngn / usdNgn : 0);
-      const next = { ...p, assets, totalUsd: allUsd, totalNgn: cryptoUsd * usdNgn + ngn, ngnBalance: ngn, activity: activityRef.current };
+      const next = { ...p, assets, totalUsd: allUsd + ownUsd, totalNgn: (cryptoUsd + ownUsd) * usdNgn + ngn, ngnBalance: ngn, own: ownRes && ownRes.address ? ownRes : null, activity: activityRef.current };
       if (lastUidRef.current !== uid) return;
       setPortfolio(next);
       AsyncStorage.setItem('ub3_portfolio_cache_v1', JSON.stringify({ uid, data: next })).catch(() => {});
