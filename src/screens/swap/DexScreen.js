@@ -15,6 +15,7 @@ import MyTokens from '../../components/dex/MyTokens';
 import ImportWallet from '../../components/dex/ImportWallet';
 import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
+import WalletIcon3D from '../../components/dex/WalletIcon3D';
 import { getMarket, getPortfolio, getWatchlist, searchTokens, getEvmToken, formatPrice, formatCompact } from '../../services/dexService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
@@ -235,7 +236,7 @@ export default function DexScreen({ navigation }) {
           const on = mode === k;
           return (
             <Pressable key={k} onPress={() => pick(k, i)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
-              {icon === 'wallet' ? <Ionicons name={on ? 'wallet' : 'wallet-outline'} size={21} color={on ? colors.violet : colors.textSecondary} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
+              {icon === 'wallet' ? <WalletIcon3D size={36} style={{ marginTop: -6, marginBottom: -5 }} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               <Text style={[styles.tileCaption, on && { color: colors.violet }]} numberOfLines={1}>{caption}</Text>
             </Pressable>

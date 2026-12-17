@@ -16,6 +16,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import UB3Loader from '../../components/UB3Loader';
 
 import { timeAgo } from '../../utils/formatters';
+import { fmtAmount } from '../../utils/amountFormat';
+import HistorySummary from '../../components/HistorySummary';
 
 const VIOLET = '#7C3AED';
 const SHADOW = '#2a1260';
@@ -60,7 +62,7 @@ function TxCard({ item, index, styles, colors, navigation }) {
   const ringColor = isSwap ? 'rgba(124,58,237,0.4)' : (isOut ? 'rgba(248,113,113,0.45)' : 'rgba(16,185,129,0.45)');
   let amountText = '';
   if (hasAmount) {
-    const num = typeof item.amount === 'number' ? item.amount.toFixed(8).replace(/\.?0+$/, '') : item.amount;
+    const num = fmtAmount(item.amount, item.symbol);
     amountText = (isOut ? '- ' : '+ ') + (item.symbol === 'NGN' ? '\u20A6' : '') + num + (item.symbol && item.symbol !== 'NGN' ? ' ' + item.symbol : '');
   }
   return (
@@ -238,6 +240,7 @@ export default function ActivityScreen({ navigation }) {
         styles={styles}
       />
       <FlatList
+        ListHeaderComponent={loaded ? <HistorySummary items={items} /> : null}
         contentContainerStyle={{ paddingHorizontal: spacing(5), paddingBottom: spacing(24) }}
         data={sections}
         keyExtractor={(s) => s.title}

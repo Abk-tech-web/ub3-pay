@@ -9,6 +9,7 @@ import { Glow, usePalette } from '../PinParts';
 import { useAuth } from '../../context/AuthContext';
 import { Coin, GOLD, serif } from './kit';
 import { formatCompact } from '../../services/dexService';
+import useUb3Id from '../../hooks/useUb3Id';
 
 const GAIN = '#34D399';
 const LOSS = '#FB7185';
@@ -20,11 +21,28 @@ function usd(n) {
 const percent = (n) => (n == null ? '-' : (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%');
 const money = (n) => (n == null ? '-' : '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
 
+// How long the position was held: from the first buy to now, or to the sale.
+function heldText(card) {
+  const start = Number(card.firstBuyAt);
+  if (!start) return '';
+  const end = card.kind === 'sold' ? Number(card.at) || Date.now() : Date.now();
+  const ms = end - start;
+  if (!(ms >= 0)) return '';
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return 'under a minute';
+  if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + 'h ' + (m % 60) + 'm';
+  const d = Math.floor(h / 24);
+  return d >= 30 ? d + ' days' : d + 'd ' + (h % 24) + 'h';
+}
+
 // The card people share. It is drawn on its own so it looks the same on every phone.
-export function PnlCardView({ card, showUsd, viewer }) {
+export function PnlCardView({ card, showUsd, viewer, hideAmt }) {
+  const held = heldText(card);
   const win = (card.pnlUsd || 0) >= 0;
   const tone = win ? GAIN : LOSS;
-  const big = showUsd ? usd(card.pnlUsd || 0) : percent(card.pnlPct);
+  const big = showUsd && !hideAmt ? usd(card.pnlUsd || 0) : percent(card.pnlPct);
   const small = showUsd ? percent(card.pnlPct) : usd(card.pnlUsd || 0);
   const date = new Date(card.at || Date.now()).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
   return (
@@ -45,10 +63,16 @@ export function PnlCardView({ card, showUsd, viewer }) {
 
       <Text style={styles.kind}>{card.kind === 'sold' ? 'Realized profit and loss' : 'Position profit and loss'}</Text>
       <Text style={[styles.big, serif, { color: tone }]} numberOfLines={1} adjustsFontSizeToFit>{big}</Text>
-      <Text style={[styles.small, { color: tone }]}>{small}</Text>
+      {hideAmt ? null : <Text style={[styles.small, { color: tone }]}>{small}</Text>}
+      {held ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+          <Feather name="clock" size={13} color="rgba(255,255,255,0.7)" />
+          <Text style={styles.heldText}>Held for {held}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.stats}>
-        <View style={styles.stat}><Text style={styles.dim}>Bought</Text><Text style={styles.value}>{money(card.boughtUsd)}</Text></View>
+        {hideAmt ? null : <View style={styles.stat}><Text style={styles.dim}>Bought</Text><Text style={styles.value}>{money(card.boughtUsd)}</Text></View>}
         <View style={styles.stat}><Text style={styles.dim}>Entry MC</Text><Text style={styles.value}>{card.entryMcap ? formatCompact(card.entryMcap) : '-'}</Text></View>
         <View style={styles.stat}><Text style={styles.dim}>{card.exitLabel || 'Exit MC'}</Text><Text style={styles.value}>{card.exitMcap ? formatCompact(card.exitMcap) : '-'}</Text></View>
       </View>
@@ -57,14 +81,14 @@ export function PnlCardView({ card, showUsd, viewer }) {
         {viewer ? (
           <View style={styles.who}>
             <View style={styles.avatar}>
-              {viewer.photoUrl ? <Image source={{ uri: viewer.photoUrl }} style={styles.avatarImg} /> : <Text style={styles.avatarLetter}>{viewer.name.charAt(0).toUpperCase()}</Text>}
+              {viewer.photoUrl ? <Image source={{ uri: viewer.photoUrl }} style={styles.avatarImg} /> : <Text style={styles.avatarLetter}>{viewer.name.replace(/^@/, '').charAt(0).toUpperCase()}</Text>}
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>{viewer.name}</Text>
-                <Feather name="check-circle" size={13} color={GAIN} />
+                {viewer.verified ? <Feather name="check-circle" size={13} color={GAIN} /> : null}
               </View>
-              <Text style={styles.dim}>Verified on UB3 Pay</Text>
+              <Text style={styles.dim}>{viewer.verified ? 'Verified on UB3 Pay' : 'Trading on UB3 Pay'}</Text>
             </View>
           </View>
         ) : <Text style={[styles.dim, { flex: 1 }]}>Trade Solana tokens on UB3 Pay</Text>}
@@ -81,15 +105,20 @@ export function PnlCardView({ card, showUsd, viewer }) {
 export default function PnlShare({ card }) {
   const p = usePalette();
   const [showUsd, setShowUsd] = useState(true);
+  const [hideAmt, setHideAmt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [good, setGood] = useState(false);
   const shot = useRef(null);
   const { user } = useAuth();
   const fullName = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : '';
-  const canShowName = !!(user && user.bvnVerified === true && fullName);
+  const ub3Id = useUb3Id();
+  const verified = !!(user && user.bvnVerified === true && fullName);
+  const handle = ub3Id ? '@' + String(ub3Id).replace(/^@/, '') : '';
+  const shownName = verified ? fullName : (handle || (user && user.firstName) || '');
+  const canShowName = !!(user && shownName);
   const [showName, setShowName] = useState(true);
-  const viewer = canShowName && showName ? { name: fullName, photoUrl: user.photoUrl || null } : null;
+  const viewer = canShowName && showName ? { name: shownName, photoUrl: user.photoUrl || null, verified } : null;
 
   const save = async () => {
     setBusy(true);
@@ -135,7 +164,7 @@ export default function PnlShare({ card }) {
   return (
     <View>
       <ViewShot ref={shot} options={{ format: 'png', quality: 1, result: 'tmpfile' }} style={{ borderRadius: 26, overflow: 'hidden' }}>
-        <PnlCardView card={card} showUsd={showUsd} viewer={viewer} />
+        <PnlCardView card={card} showUsd={showUsd} viewer={viewer} hideAmt={hideAmt} />
       </ViewShot>
       <View style={styles.controls}>
         <View style={[styles.switch, { borderColor: p.keyEdge, backgroundColor: p.keyFill }]}>
@@ -156,6 +185,10 @@ export default function PnlShare({ card }) {
           </Pressable>
         </View>
       </View>
+      <Pressable onPress={() => setHideAmt((v) => !v)} style={styles.nameToggle}>
+        <Feather name={hideAmt ? 'check-square' : 'square'} size={16} color={p.colors.violet} />
+        <Text style={{ color: p.sub, fontSize: 13 }}>Hide my amounts (show percent only)</Text>
+      </Pressable>
       {canShowName ? (
         <Pressable onPress={() => setShowName((v) => !v)} style={styles.nameToggle}>
           <Feather name={showName ? 'check-square' : 'square'} size={16} color={p.colors.violet} />
@@ -176,6 +209,7 @@ const styles = StyleSheet.create({
   kind: { color: GOLD, fontSize: 13, marginTop: 38 },
   big: { fontSize: 52, marginTop: 6 },
   small: { fontSize: 18, fontWeight: '800', marginTop: 2 },
+  heldText: { color: 'rgba(255,255,255,0.78)', fontSize: 13, fontWeight: '700' },
   stats: { flexDirection: 'row', marginTop: 34 },
   stat: { flex: 1 },
   value: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 4 },

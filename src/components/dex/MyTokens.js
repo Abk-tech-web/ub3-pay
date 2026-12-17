@@ -7,6 +7,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { Glow } from '../PinParts';
 import { Coin, INK, GOLD, num, UP, DOWN } from './kit';
+import WalletIcon3D from './WalletIcon3D';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -71,7 +72,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         </Svg>
         <Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} style={{ position: 'absolute', top: -110, left: -90 }} />
         <View style={styles.heroHead}>
-          <View style={styles.walletBadge}><Ionicons name="wallet" size={20} color={GOLD} /></View>
+          <WalletIcon3D size={64} style={{ marginLeft: -6, marginRight: -4 }} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.heroTitle, serif]}>Wallet</Text>
             <Text style={styles.heroSmall}>Everything you hold on UB3 Exchange</Text>
@@ -147,7 +148,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         const up = (t.pnlPct || 0) >= 0;
         const tone = up ? UP : DOWN;
         return (
-          <Pressable key={t.mint} onPress={() => onOpen(t)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+          <Pressable key={t.mint} onPress={() => { if (!t.quote) onOpen(t); }} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
             <View style={styles.cardTop}>
               <Coin token={t} size={46} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -172,8 +173,8 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
                   <Text style={[styles.badgeText, { color: tone }]}>{pctText(t.pnlPct)}</Text>
                   {t.pnlUsd != null ? <Text style={[styles.badgeText, { color: tone, opacity: 0.85 }]}>{signed(t.pnlUsd)}</Text> : null}
                 </View>
-              ) : <Text style={styles.sub}>No buy record</Text>}
-              <View style={styles.more}><Text style={styles.moreText}>PnL card</Text><Feather name="chevron-right" size={15} color={colors.violet} /></View>
+              ) : <Text style={styles.sub}>{t.quote ? 'In your wallet' : 'No buy record'}</Text>}
+              {t.quote ? null : <View style={styles.more}><Text style={styles.moreText}>PnL card</Text><Feather name="chevron-right" size={15} color={colors.violet} /></View>}
             </View>
           </Pressable>
         );
@@ -181,8 +182,8 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         </>
       ) : (
       <View style={styles.emptyWrap}>
-        <View style={styles.emptyIcon}><Ionicons name="wallet-outline" size={32} color={colors.violet} /></View>
-        <Text style={[styles.emptyTitle, serif]}>Your token wallet is empty</Text>
+        <WalletIcon3D size={104} />
+        <Text style={[styles.emptyTitle, serif]}>Your wallet is empty</Text>
         <Text style={styles.empty}>Every token you buy in Dex is kept here, in your own wallets, with your profit or loss on each one.</Text>
         <Pressable onPress={onMarket} style={styles.cta}><Feather name="bar-chart-2" size={16} color="#fff" /><Text style={styles.ctaText}>Explore the market</Text></Pressable>
       </View>
