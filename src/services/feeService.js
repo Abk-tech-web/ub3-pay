@@ -6,7 +6,7 @@
 // network-fee number next to it is not live yet.
 import { CHAINS } from '../config/chains';
 import { apiGet } from './api';
-const EVM_QUOTE = ['ethereum','bsc','polygon','avalanche','arbitrum','optimism','base'];
+const EVM_QUOTE = ['ethereum','bsc','polygon','avalanche','arbitrum','optimism','base','robinhood'];
 
 const REVENUE_MARGIN_USD = 0.10;
 

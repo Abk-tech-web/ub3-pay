@@ -8,6 +8,7 @@ export const CHAINS = {
   arbitrum:  { id: 'arbitrum',  name: 'Arbitrum',   symbol: 'ETH',  standard: null,        adapter: 'evm',      explorer: 'https://arbiscan.io/tx/' },
   optimism:  { id: 'optimism',  name: 'Optimism',   symbol: 'ETH',  standard: null,        adapter: 'evm',      explorer: 'https://optimistic.etherscan.io/tx/' },
   base:      { id: 'base',      name: 'Base',       symbol: 'ETH',  standard: null,        adapter: 'evm',      explorer: 'https://basescan.org/tx/' },
+  robinhood: { id: 'robinhood', name: 'Robinhood Chain', symbol: 'ETH', standard: null,     adapter: 'evm',      explorer: 'https://robinhoodchain.blockscout.com/tx/' },
 };
 
 // Stablecoins mapped to the chains they're deployed on. `chainId` here
@@ -15,6 +16,7 @@ export const CHAINS = {
 export const STABLECOINS = [
   { symbol: 'USDT', name: 'Tether', chains: ['ethereum', 'bsc', 'solana'] },
   { symbol: 'USDC', name: 'USD Coin', chains: ['ethereum', 'solana', 'base'] },
+  { symbol: 'USDG', name: 'Global Dollar', chains: ['robinhood'] },
 ];
 
 export function getChain(chainId) {

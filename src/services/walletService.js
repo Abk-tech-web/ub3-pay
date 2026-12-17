@@ -28,6 +28,8 @@ const MOCK_HOLDINGS = [
   { chainId: 'arbitrum', symbol: 'ETH', balance: '0.05' },
   { chainId: 'optimism', symbol: 'ETH', balance: '0.03' },
   { chainId: 'base', symbol: 'ETH', balance: '0.02' },
+  { chainId: 'robinhood', symbol: 'ETH', balance: '0' },
+  { chainId: 'robinhood', symbol: 'USDG', balance: '0' },
 ];
 async function fetchRealBalances() {
   const user = auth.currentUser;
@@ -50,7 +52,7 @@ export async function getPortfolio(uid) {
   const real = await fetchRealBalances();
   const assets = MOCK_HOLDINGS.map((h0) => {
     const h = { ...h0, balance: real[h0.chainId + ':' + h0.symbol] ?? '0' };
-    const p = prices[h.symbol] || { usd: 0, change24h: 0 };
+    const p = prices[h.symbol] || (h.symbol === 'USDG' ? { usd: 1, change24h: 0 } : { usd: 0, change24h: 0 });
     const usdValue = p.usd * parseFloat(h.balance);
     const change24h = p.change24h;
     const pnl24hUsd = usdValue * (change24h / (100 + change24h));

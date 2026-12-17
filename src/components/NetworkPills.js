@@ -13,6 +13,7 @@ export function netInfo(chainId) {
   if (k.indexOf('sol') >= 0) return { label: 'Solana', dot: '#14F195' };
   if (k.indexOf('base') >= 0) return { label: 'Base', dot: '#0052FF' };
   if (k.indexOf('btc') >= 0 || k.indexOf('bitcoin') >= 0) return { label: 'Bitcoin', dot: '#F7931A' };
+  if (k.indexOf('robinhood') >= 0) return { label: 'Robinhood', dot: '#00C805' };
   if (k.indexOf('eth') >= 0 || k.indexOf('mainnet') >= 0) return { label: 'Ethereum', dot: '#627EEA' };
   return { label: raw.charAt(0).toUpperCase() + raw.slice(1), dot: VIOLET };
 }
