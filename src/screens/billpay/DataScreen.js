@@ -8,6 +8,9 @@ import { spacing } from '../../config/theme';
 import { NETWORKS, getDataVariations } from '../../services/billService';
 import { formatNgn } from '../../utils/formatters';
 import NetworkIcon from '../../components/NetworkIcon';
+import { parsePlan, GROUPS } from '../../utils/dataPlans';
+import { detectNetwork } from '../../utils/networkDetect';
+
 import NetworkSelectorModal from '../../components/NetworkSelectorModal';
 
 const VIOLET = '#7C3AED';
@@ -43,8 +46,15 @@ export default function DataScreen({ navigation }) {
   const [plansError, setPlansError] = useState('');
   const [error, setError] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
+  const [group, setGroup] = useState('Daily');
 
   const selectedNetwork = NETWORKS.find((n) => n.id === network);
+  const onPhone = (v) => {
+    setPhone(v);
+    const n = detectNetwork(v);
+    if (n && n !== network) setNetwork(n);
+  };
+
   const selectedPlan = plans.find((p) => p.id === planId);
 
   useEffect(() => {
@@ -81,6 +91,10 @@ export default function DataScreen({ navigation }) {
   };
 
   const canBuy = !!planId;
+  const parsed = plans.map((p) => ({ p, i: parsePlan(p.label) }));
+  const groupsHere = GROUPS.filter((g) => parsed.some((x) => x.i.group === g));
+  const activeGroup = groupsHere.indexOf(group) >= 0 ? group : (groupsHere[0] || group);
+  const shown = parsed.filter((x) => x.i.group === activeGroup).sort((a, b) => a.p.priceNgn - b.p.priceNgn || a.i.days - b.i.days);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -109,7 +123,7 @@ export default function DataScreen({ navigation }) {
             placeholderTextColor={colors.textSecondary}
             keyboardType="phone-pad"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={onPhone}
           />
         </Reveal>
 
@@ -127,8 +141,18 @@ export default function DataScreen({ navigation }) {
           ) : plans.length === 0 ? (
             <Text style={styles.empty}>No plans available for this network right now.</Text>
           ) : (
+            <View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing(3) }}>
+                {groupsHere.map((g) => (
+                  <Pressable key={g} onPress={() => setGroup(g)} style={styles.tab}>
+                    <Text style={[styles.tabText, g === activeGroup ? styles.tabTextOn : null]}>{g}</Text>
+                    <View style={[styles.tabLine, g === activeGroup ? styles.tabLineOn : null]} />
+                  </Pressable>
+                ))}
+              </ScrollView>
             <View style={styles.planGrid}>
-              {plans.map((p) => {
+              {shown.map((x) => {
+                const p = x.p;
                 const active = p.id === planId;
                 return (
                   <Pressable
@@ -136,11 +160,14 @@ export default function DataScreen({ navigation }) {
                     style={({ pressed }) => [styles.planTile, active ? styles.planTileActive : null, pressed ? styles.pressed : null]}
                     onPress={() => setPlanId(p.id)}
                   >
-                    <Text style={[styles.planSize, active ? styles.planTextActive : null]} numberOfLines={2}>{p.label}</Text>
+                    <Text style={[styles.planBig, active ? styles.planTextActive : null]} numberOfLines={1}>{x.i.size || p.label}</Text>
+                    {x.i.validity ? <Text style={[styles.planSub, active ? styles.planTextActive : null]}>{x.i.validity}</Text> : null}
+                    {x.i.extra && x.i.size ? <Text style={[styles.planExtra, active ? styles.planTextActive : null]} numberOfLines={1}>{x.i.extra}</Text> : null}
                     <Text style={[styles.planPrice, active ? styles.planTextActive : null]}>{formatNgn(p.priceNgn)}</Text>
                   </Pressable>
                 );
               })}
+            </View>
             </View>
           )}
         </Reveal>
@@ -212,6 +239,14 @@ const getStyles = (colors) => StyleSheet.create({
   planSize: { color: colors.textPrimary, fontSize: 12, fontWeight: '800', textAlign: 'center' },
   planPrice: { color: VIOLET, fontSize: 12, marginTop: spacing(1), fontWeight: '700' },
   planTextActive: { color: '#fff' },
+  planBig: { color: colors.textPrimary, fontSize: 17, fontWeight: '800' },
+  planSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, fontWeight: '600' },
+  planExtra: { color: colors.textSecondary, fontSize: 10.5, marginTop: 1, paddingHorizontal: 4 },
+  tab: { marginRight: spacing(5), alignItems: 'center' },
+  tabText: { color: colors.textSecondary, fontSize: 15, fontWeight: '700', paddingVertical: 6 },
+  tabTextOn: { color: VIOLET, fontWeight: '800' },
+  tabLine: { height: 3, width: 22, borderRadius: 2, backgroundColor: 'transparent' },
+  tabLineOn: { backgroundColor: VIOLET },
   footer: { padding: spacing(4), paddingBottom: spacing(6) },
   cta: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: VIOLET, borderRadius: 999, paddingVertical: spacing(4.5),

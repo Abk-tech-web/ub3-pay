@@ -8,6 +8,8 @@ import { NETWORKS } from '../../services/billService';
 import { isPositiveAmount } from '../../utils/validators';
 import { formatNgn } from '../../utils/formatters';
 import NetworkIcon from '../../components/NetworkIcon';
+import { detectNetwork } from '../../utils/networkDetect';
+
 import NetworkSelectorModal from '../../components/NetworkSelectorModal';
 
 const VIOLET = '#7C3AED';
@@ -43,6 +45,12 @@ export default function AirtimeScreen({ navigation }) {
   const [modalVisible, setModalVisible] = useState(false);
 
   const selectedNetwork = NETWORKS.find((n) => n.id === network);
+  const onPhone = (v) => {
+    setPhone(v);
+    const n = detectNetwork(v);
+    if (n && n !== network) setNetwork(n);
+  };
+
   const amountOk = isPositiveAmount(amount);
 
   const onBuy = () => {
@@ -84,7 +92,7 @@ export default function AirtimeScreen({ navigation }) {
             placeholderTextColor={colors.textSecondary}
             keyboardType="phone-pad"
             value={phone}
-            onChangeText={setPhone}
+            onChangeText={onPhone}
           />
         </Reveal>
 

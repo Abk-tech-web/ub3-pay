@@ -9,7 +9,7 @@ export function getReceiptParams(item) {
     ? Number(item.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })
     : `${item.amount} ${item.symbol || ''}`.trim();
 
-  const rows = [{ label: 'Type', value: item.label }];
+  const rows = [{ label: 'Type', value: isBill ? (/data/i.test(String(item.label)) ? 'Mobile Data' : 'Airtime') : item.label }];
   if (item.symbol === 'NGN' && (item.toUb3Id || item.fromUb3Id)) {
     const sentOut = item.direction === 'out';
     const idv = String(sentOut ? item.toUb3Id : item.fromUb3Id);
