@@ -59,9 +59,9 @@ export default function PartnerRewards() {
       {p ? (
         <View style={st.card}>
           <Text style={st.title}>Partner dashboard</Text>
-          <Text style={st.sub}>Your code <Text style={{ fontWeight: '900', color: colors.violet }}>{p.code}</Text> earns you {p.percent}% of the fees your community pays.</Text>
+          <Text style={st.sub}>Your code <Text style={{ fontWeight: '900', color: colors.violet }}>{p.code}</Text> earns you {p.percent}% of the Dex trading fees your community pays.</Text>
           <View style={st.row}><Box k="People" v={String(p.users)} /><Box k="Volume" v={usd(p.volumeUsd)} /></View>
-          <View style={st.row}><Box k="Fees paid" v={usd(p.feesUsd)} /><Box k={'Your ' + p.percent + '%'} v={usd(p.earnedUsd)} c="#16a34a" /></View>
+          <View style={st.row}><Box k="Dex fees paid" v={usd(p.feesUsd)} /><Box k={'Your ' + p.percent + '%'} v={usd(p.earnedUsd)} c="#16a34a" /></View>
           <View style={st.row}><Box k="Paid to you" v={usd(p.paidUsd)} /><Box k="Waiting" v={usd(p.pendingUsd)} /></View>
           <Claim sec={p} which="partner" />
           {p.invitees.slice(0, 10).map((x, i) => (
@@ -71,7 +71,7 @@ export default function PartnerRewards() {
       ) : null}
       <View style={st.card}>
         <Text style={st.title}>My fee rewards</Text>
-        <Text style={st.sub}>Get {w.percent}% of the fees you pay back, paid out every Sunday. You can also claim it yourself.</Text>
+        <Text style={st.sub}>Get {w.percent}% of the Dex trading fees you pay back, paid out every Sunday. You can also claim it yourself.</Text>
         <View style={st.row}><Box k="This week" v={usd(w.thisWeekUsd)} /><Box k="Total earned" v={usd(w.earnedUsd)} /></View>
         <View style={st.row}><Box k="Ready to claim" v={usd(w.availableUsd)} c="#16a34a" /><Box k="Paid to you" v={usd(w.paidUsd)} /></View>
         {w.pendingUsd > 0 ? <Text style={st.sub}>{usd(w.pendingUsd)} is waiting to be paid.</Text> : null}
