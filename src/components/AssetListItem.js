@@ -19,7 +19,7 @@ export default function AssetListItem({ asset, onPress }) {
     <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <TokenIcon symbol={asset.symbol} size={40} />
       <View style={styles.info}>
-        <Text style={styles.symbol}>{asset.symbol}</Text>
+        <Text style={styles.symbol}>{asset.symbol === 'USDG' ? 'Robinhood' : asset.symbol}</Text>
         {asset.chainIds && asset.chainIds.length > 1 ? <NetworkPills chainIds={asset.chainIds} /> : <Text style={styles.chainName}>{asset.networkCount > 1 ? `${asset.networkCount} Networks` : (chain?.name ?? asset.chainId)}</Text>}
             <Text style={styles.price}>{formatUsd(price)}</Text>
       </View>

@@ -82,7 +82,7 @@ export default function AssetDetailScreen({ route, navigation }) {
             <TokenIcon symbol={asset?.symbol} chainId={asset?.chainId} size={38} />
           </View>
           <View style={{ marginLeft: 12, flex: 1 }}>
-            <Text style={styles.symbol}>{asset?.symbol}</Text>
+            <Text style={styles.symbol}>{asset?.symbol === 'USDG' ? 'Robinhood' : asset?.symbol}</Text>
             {asset?.chainIds && asset.chainIds.length > 1 ? (
               <NetworkPills chainIds={asset.chainIds} />
             ) : (

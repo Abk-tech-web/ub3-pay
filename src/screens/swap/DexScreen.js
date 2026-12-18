@@ -9,6 +9,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import ChainIcon from '../../components/dex/ChainIcon';
+import ChainStats from '../../components/dex/ChainStats';
 import { getAlerts } from '../../services/trackerService';
 import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
@@ -308,7 +309,8 @@ export default function DexScreen({ navigation }) {
             </Pressable>
           ))}
         </View>
-                      </LinearGradient>
+                      <ChainStats chain={chain} />
+      </LinearGradient>
       ) : (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
         <Glow id="dexHeroSlim" size={260} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />

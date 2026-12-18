@@ -116,6 +116,12 @@ function daysForTimeframe(tf) {
 }
 
 export async function getMarketChart(symbol, timeframe = '1D') {
+  if (['USDG', 'USDC', 'USDT'].indexOf(symbol) >= 0) {
+    const n = 24, span = daysForTimeframe(timeframe) * 86400000, now = Date.now();
+    const flat = [];
+    for (let i = 0; i < n; i++) flat.push({ timestamp: now - span + (span * i) / (n - 1), price: 1 + 0.0003 * Math.sin((i / (n - 1)) * 2 * Math.PI) });
+    return flat;
+  }
   const id = COINGECKO_IDS[symbol];
   if (!id) throw new Error(`No CoinGecko id for symbol ${symbol}`);
 

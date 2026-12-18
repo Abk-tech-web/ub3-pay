@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
 import { radii } from '../config/theme';
 
@@ -29,6 +30,14 @@ export default function TokenIcon({ symbol, size = 40 }) {
   const styles = getStyles(colors);
   const [failed, setFailed] = useState(false);
   const url = iconUrl(symbol);
+
+  if (symbol === 'USDG') {
+    return (
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#00C805', alignItems: 'center', justifyContent: 'center' }}>
+        <Feather name="feather" size={size * 0.55} color="#fff" />
+      </View>
+    );
+  }
 
   if (!url || failed) {
     return (
