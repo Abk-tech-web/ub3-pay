@@ -245,6 +245,14 @@ function OverviewTab({ days, setDays, d }) {
         <Tile index={4} label="Fees earned (naira)" value={Number(f.ngn.total) || 0} format={ngn} sub="Deposits + withdrawals" color={C.blue} />
       </View>
 
+      {d.wallets ? (
+        <Card index={4} title="Wallets we pay from">
+          <Row title="Payscribe wallet (bills)" sub={d.wallets.payscribeNgn == null ? 'Could not read it right now' : 'Bills are refused when this is lower than the amount'} right={d.wallets.payscribeNgn == null ? '-' : ngn(d.wallets.payscribeNgn)} dot={d.wallets.payscribeNgn != null && d.wallets.payscribeNgn >= 5000 ? C.green : C.red} />
+          <Row title="Rewards wallet, USDC" sub={String(d.wallets.rewards.address).slice(0, 6) + '...' + String(d.wallets.rewards.address).slice(-6)} right={d.wallets.rewards.usdc == null ? '-' : usd(d.wallets.rewards.usdc)} dot={d.wallets.rewards.usdc != null && d.wallets.rewards.usdc >= 5 ? C.green : C.amber} />
+          <Row title="Rewards wallet, SOL for fees" right={d.wallets.rewards.sol == null ? '-' : Number(d.wallets.rewards.sol).toFixed(4)} dot={d.wallets.rewards.sol != null && d.wallets.rewards.sol >= 0.002 ? C.green : C.amber} />
+        </Card>
+      ) : null}
+
       <Card index={5} title="Activity per day" right={
         <View style={{ flexDirection: 'row' }}>{[['tx', 'Txns'], ['ngn', 'Naira'], ['feesUsd', 'Fees']].map(([k, l]) => (<TouchableOpacity key={k} onPress={() => setMetric(k)} style={[s.mini, metric === k && s.miniOn]}><Text style={[s.miniText, metric === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}</View>}>
         <BarChart data={d.byDay} field={metric} fmt={fm} color={metric === 'tx' ? C.violet : metric === 'ngn' ? C.green : C.amber} />
@@ -368,7 +376,7 @@ function PartnersTab({ d, reload }) {
   const [arm, setArm] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const ERRS = { bad_email: 'That email does not look right.', bad_code: 'Code must be 3 to 20 letters or numbers.', code_taken: 'That code is already used.', not_open: 'Already handled.', recipient_no_usdc_account: 'Their wallet has no USDC account yet. Use Mark paid after sending by hand.', send_failed: 'The send failed. Nothing was paid.', not_a_partner: 'This person has not registered yet.', below_minimum: 'That person has nothing to send yet.', already_requested: 'A claim is already waiting for this person. Pay it in Claims waiting.', not_found: 'That claim was not found. Pull down to refresh.' };
+  const ERRS = { bad_email: 'That email does not look right.', bad_code: 'Code must be 3 to 20 letters or numbers.', code_taken: 'That code is already used.', not_open: 'Already handled.', recipient_no_usdc_account: 'Their wallet has no USDC account yet. Use Mark paid after sending by hand.', send_failed: 'The send failed. Nothing was paid.', not_a_partner: 'This person has not registered yet.', below_minimum: 'That person has nothing to send yet.', already_requested: 'A claim is already waiting for this person. Pay it in Claims waiting.', not_found: 'That claim was not found. Pull down to refresh.', rewards_wallet_low: 'The rewards wallet is low on USDC or SOL. Top it up, then try again.', rewards_wallet_missing: 'The rewards wallet is not in our wallet account, so the app cannot send from it. Use Mark paid.' };
   const run = async (key, path, body, ok) => {
     if (busy) return;
     if (arm !== key) { setArm(key); setNote('Tap again to confirm.'); return; }
@@ -438,7 +446,7 @@ function PartnersTab({ d, reload }) {
       </Card>
 
       <Card title="Weekly fee rewards (every Sunday)" index={7}>
-        <Text style={{ color: C.dim, fontSize: 13 }}>Users earn {(d.config && d.config.weeklyPercent) || 10}% of the Dex fees they paid. Paid in USDC from the treasury wallet (needs USDC and a little SOL).</Text>
+        <Text style={{ color: C.dim, fontSize: 13 }}>Users earn {(d.config && d.config.weeklyPercent) || 10}% of the Dex fees they paid. Paid in USDC from the rewards wallet (needs USDC and a little SOL).</Text>
         <Text style={{ color: C.text, fontWeight: '800', marginTop: 10 }}>Owed now: {int(w.usersOwed)} users, {usd(w.owedUsd)}</Text>
         {(w.owedList || []).map((x) => (
           <View key={x.uid} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 }}>
