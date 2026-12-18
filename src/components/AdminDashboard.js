@@ -341,10 +341,19 @@ function PartnersTab({ d, reload }) {
       </Card>
 
       <Card title="Weekly fee rewards (every Sunday)" index={7}>
-        <Text style={{ color: C.dim, fontSize: 13 }}>Users earn {(d.config && d.config.weeklyPercent) || 10}% of the fees they paid. Step 1 lists everyone who is owed. Step 2 pays 20 at a time from the treasury.</Text>
+        <Text style={{ color: C.dim, fontSize: 13 }}>Users earn {(d.config && d.config.weeklyPercent) || 10}% of the Dex fees they paid. Paid in USDC from the treasury wallet (needs USDC and a little SOL).</Text>
+        <Text style={{ color: C.text, fontWeight: '800', marginTop: 10 }}>Owed now: {int(w.usersOwed)} users, {usd(w.owedUsd)}</Text>
+        {(w.owedList || []).map((x) => (
+          <View key={x.uid} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 }}>
+            <Text style={{ color: C.text, fontSize: 13, flex: 1 }} numberOfLines={1}>{x.email}</Text>
+            <Text style={{ color: C.green, fontSize: 13, fontWeight: '700' }}>{usd(x.availableUsd)}</Text>
+          </View>
+        ))}
+        {(w.usersOwed || 0) > (w.owedList || []).length ? <Text style={{ color: C.dim, fontSize: 12, marginTop: 6 }}>Showing the top {(w.owedList || []).length}.</Text> : null}
+        <Text style={{ color: C.dim, fontSize: 12, marginTop: 10 }}>Step 1 turns everyone owed into claims (they appear in Claims waiting above). Step 2 pays the next 20 of those claims. Press it again for the next 20.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          <TouchableOpacity style={btn(C.violet)} onPress={() => run('wr', '/admin-api/weekly/run', {}, (r) => 'Created ' + r.created + ' claims, ' + usd(r.totalUsd) + ' in total.')}><Text style={bt}>{arm === 'wr' ? 'Confirm' : '1. Create weekly claims'}</Text></TouchableOpacity>
-          <TouchableOpacity style={btn(C.green)} onPress={() => run('wp', '/admin-api/weekly/pay-all', {}, (r) => 'Paid ' + r.paid + ', failed ' + r.failed + ', still waiting ' + r.left + '.')}><Text style={bt}>{arm === 'wp' ? 'Confirm pay 20' : '2. Pay 20 now'}</Text></TouchableOpacity>
+          <TouchableOpacity style={btn(C.violet)} onPress={() => run('wr', '/admin-api/weekly/run', {}, (r) => 'Created ' + r.created + ' claims, ' + usd(r.totalUsd) + ' in total.')}><Text style={bt}>{arm === 'wr' ? 'Confirm' : '1. Create claims for all'}</Text></TouchableOpacity>
+          <TouchableOpacity style={btn(C.green)} onPress={() => run('wp', '/admin-api/weekly/pay-all', {}, (r) => 'Paid ' + r.paid + ', failed ' + r.failed + ', still waiting ' + r.left + '.')}><Text style={bt}>{arm === 'wp' ? 'Confirm pay next 20' : '2. Pay next 20 claims (' + int(w.waiting) + ' waiting)'}</Text></TouchableOpacity>
         </View>
       </Card>
     </View>
