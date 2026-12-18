@@ -368,12 +368,12 @@ function PartnersTab({ d, reload }) {
   const [arm, setArm] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const ERRS = { bad_email: 'That email does not look right.', bad_code: 'Code must be 3 to 20 letters or numbers.', code_taken: 'That code is already used.', not_open: 'Already handled.', recipient_no_usdc_account: 'Their wallet has no USDC account yet. Use Mark paid after sending by hand.', send_failed: 'The send failed. Nothing was paid.', not_a_partner: 'This person has not registered yet.' };
+  const ERRS = { bad_email: 'That email does not look right.', bad_code: 'Code must be 3 to 20 letters or numbers.', code_taken: 'That code is already used.', not_open: 'Already handled.', recipient_no_usdc_account: 'Their wallet has no USDC account yet. Use Mark paid after sending by hand.', send_failed: 'The send failed. Nothing was paid.', not_a_partner: 'This person has not registered yet.', below_minimum: 'That person has nothing to send yet.', already_requested: 'A claim is already waiting for this person. Pay it in Claims waiting.', not_found: 'That claim was not found. Pull down to refresh.' };
   const run = async (key, path, body, ok) => {
     if (busy) return;
     if (arm !== key) { setArm(key); setNote('Tap again to confirm.'); return; }
     setArm(''); setBusy(true); setNote('Working...');
-    try { const r = await apiPost(path, body); setNote(typeof ok === 'function' ? ok(r) : ok); reload(); } catch (e) { setNote(ERRS[e && (e.code || e.message)] || 'Failed. Try again.'); }
+    try { const r = await apiPost(path, body); setNote(typeof ok === 'function' ? ok(r) : ok); reload(); } catch (e) { setNote(ERRS[e && (e.code || e.message)] || ('Failed (' + String((e && (e.code || e.message)) || 'no reply') + '). Try again.')); }
     setBusy(false);
   };
   const save = async () => {
