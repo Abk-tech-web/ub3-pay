@@ -263,7 +263,95 @@ function SecurityTab({ d, reload }) {
 }
 
 // ---------- screen ----------
-const TABS = [['dex', 'Dex'], ['users', 'Users'], ['security', 'Security']];
+function PartnersTab({ d, reload }) {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [pct, setPct] = useState('');
+  const [tx, setTx] = useState('');
+  const [arm, setArm] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ERRS = { bad_email: 'That email does not look right.', bad_code: 'Code must be 3 to 20 letters or numbers.', code_taken: 'That code is already used.', not_open: 'Already handled.', recipient_no_usdc_account: 'Their wallet has no USDC account yet. Use Mark paid after sending by hand.', send_failed: 'The send failed. Nothing was paid.', not_a_partner: 'This person has not registered yet.' };
+  const run = async (key, path, body, ok) => {
+    if (busy) return;
+    if (arm !== key) { setArm(key); setNote('Tap again to confirm.'); return; }
+    setArm(''); setBusy(true); setNote('Working...');
+    try { const r = await apiPost(path, body); setNote(typeof ok === 'function' ? ok(r) : ok); reload(); } catch (e) { setNote(ERRS[e && (e.code || e.message)] || 'Failed. Try again.'); }
+    setBusy(false);
+  };
+  const save = async () => {
+    if (busy) return; setBusy(true); setNote('');
+    try { await apiPost('/admin-api/partners', { email, code, percent: pct ? Number(pct) : undefined }); setEmail(''); setCode(''); setPct(''); setNote('Saved.'); reload(); } catch (e) { setNote(ERRS[e && (e.code || e.message)] || 'Could not save.'); }
+    setBusy(false);
+  };
+  const inp = { backgroundColor: C.card2, color: C.text, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8, borderWidth: 1, borderColor: C.line };
+  const btn = (bg) => ({ backgroundColor: bg, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', marginTop: 8, marginRight: 8 });
+  const bt = { color: '#fff', fontWeight: '800', fontSize: 13 };
+  const w = d.weekly || {};
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', marginBottom: 4 }}>
+        <Tile label="Partners" value={(d.partners || []).length} index={0} />
+        <Tile label="Claims waiting" value={(d.requests || []).length} color={C.amber} index={1} />
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        <Tile label="Users owed (weekly)" value={w.usersOwed || 0} color={C.green} index={2} />
+        <Tile label="Weekly owed" value={usd(w.owedUsd)} color={C.green} sub={'Paid so far ' + usd(w.paidUsd)} index={3} />
+      </View>
+      {note ? <Text style={{ color: C.amber, marginVertical: 8, fontWeight: '700' }}>{note}</Text> : null}
+
+      <Card title="Add or change a partner" index={4}>
+        <TextInput style={inp} placeholder="Partner email" placeholderTextColor={C.dim} autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+        <TextInput style={inp} placeholder="Invite code, e.g. Abubakar" placeholderTextColor={C.dim} autoCapitalize="characters" value={code} onChangeText={setCode} />
+        <TextInput style={inp} placeholder="Percent (default 20)" placeholderTextColor={C.dim} keyboardType="numeric" value={pct} onChangeText={setPct} />
+        <TouchableOpacity style={btn(C.violet)} onPress={save}><Text style={bt}>Save partner</Text></TouchableOpacity>
+      </Card>
+
+      <Card title={'Claims waiting (' + (d.requests || []).length + ')'} index={5}>
+        <TextInput style={inp} placeholder="Transaction hash (only for Mark paid)" placeholderTextColor={C.dim} autoCapitalize="none" value={tx} onChangeText={setTx} />
+        {(d.requests || []).length === 0 ? <Empty t="No claims waiting." /> : null}
+        {(d.requests || []).map((r) => (
+          <View key={r.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '800' }}>{usd(r.amountUsd)} <Text style={{ color: C.dim, fontWeight: '600' }}>{r.kind === 'partner' ? 'partner reward' : 'weekly fees'}</Text></Text>
+            <Text style={{ color: C.dim, fontSize: 12 }}>{r.email || r.id} - {when(r.at)}</Text>
+            {r.lastError ? <Text style={{ color: C.red, fontSize: 12 }}>{r.lastError}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              <TouchableOpacity style={btn(arm === 'a' + r.id ? C.red : C.green)} onPress={() => run('a' + r.id, '/admin-api/payouts/pay', { id: r.id, mode: 'auto' }, 'Paid and sent.')}><Text style={bt}>{arm === 'a' + r.id ? 'Confirm send' : 'Pay in USDC'}</Text></TouchableOpacity>
+              <TouchableOpacity style={btn(C.card2)} onPress={() => run('m' + r.id, '/admin-api/payouts/pay', { id: r.id, mode: 'manual', txHash: tx }, 'Marked as paid.')}><Text style={bt}>{arm === 'm' + r.id ? 'Confirm' : 'Mark paid'}</Text></TouchableOpacity>
+              <TouchableOpacity style={btn(C.card2)} onPress={() => run('r' + r.id, '/admin-api/payouts/reject', { id: r.id }, 'Rejected.')}><Text style={bt}>{arm === 'r' + r.id ? 'Confirm' : 'Reject'}</Text></TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </Card>
+
+      <Card title="Partners" index={6}>
+        {(d.partners || []).length === 0 ? <Empty t="No partners yet." /> : null}
+        {(d.partners || []).map((p) => (
+          <View key={p.email} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '800' }}>{p.code} <Text style={{ color: C.dim, fontWeight: '600' }}>{p.percent}%</Text></Text>
+            <Text style={{ color: C.dim, fontSize: 12 }}>{p.email}{p.registered ? '' : ' - not registered yet'}</Text>
+            <Text style={{ color: C.text, fontSize: 13, marginTop: 4 }}>{int(p.users)} users - volume {usd(p.volumeUsd)} - fees {usd(p.feesUsd)}</Text>
+            <Text style={{ color: C.green, fontSize: 13 }}>Reward {usd(p.earnedUsd)} - paid {usd(p.paidUsd)} - ready {usd(p.availableUsd)}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {p.availableUsd > 0 ? <TouchableOpacity style={btn(arm === 's' + p.email ? C.red : C.green)} onPress={() => run('s' + p.email, '/admin-api/payouts/send', { email: p.email }, 'Reward sent.')}><Text style={bt}>{arm === 's' + p.email ? 'Confirm send ' + usd(p.availableUsd) : 'Send reward'}</Text></TouchableOpacity> : null}
+              <TouchableOpacity style={btn(C.card2)} onPress={() => run('d' + p.email, '/admin-api/partners/remove', { email: p.email }, 'Removed.')}><Text style={bt}>{arm === 'd' + p.email ? 'Confirm remove' : 'Remove'}</Text></TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </Card>
+
+      <Card title="Weekly fee rewards (every Sunday)" index={7}>
+        <Text style={{ color: C.dim, fontSize: 13 }}>Users earn {(d.config && d.config.weeklyPercent) || 10}% of the fees they paid. Step 1 lists everyone who is owed. Step 2 pays 20 at a time from the treasury.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <TouchableOpacity style={btn(C.violet)} onPress={() => run('wr', '/admin-api/weekly/run', {}, (r) => 'Created ' + r.created + ' claims, ' + usd(r.totalUsd) + ' in total.')}><Text style={bt}>{arm === 'wr' ? 'Confirm' : '1. Create weekly claims'}</Text></TouchableOpacity>
+          <TouchableOpacity style={btn(C.green)} onPress={() => run('wp', '/admin-api/weekly/pay-all', {}, (r) => 'Paid ' + r.paid + ', failed ' + r.failed + ', still waiting ' + r.left + '.')}><Text style={bt}>{arm === 'wp' ? 'Confirm pay 20' : '2. Pay 20 now'}</Text></TouchableOpacity>
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+const TABS = [['dex', 'Dex'], ['users', 'Users'], ['security', 'Security'], ['partners', 'Partners']];
 
 function AdminDashboard({ visible, onClose }) {
   const [tab, setTab] = useState('dex');
@@ -281,7 +369,7 @@ function AdminDashboard({ visible, onClose }) {
     if (!silent) setLoading(true);
     setErr('');
     try {
-      const path = tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : '/admin-api/security?days=7';
+      const path = tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : tab === 'partners' ? '/admin-api/partners' : '/admin-api/security?days=7';
       const r = await apiGet(path);
       ver.current += 1;
       setData((p) => ({ ...p, [tab + (tab === 'dex' ? days : '')]: r }));
@@ -313,7 +401,7 @@ function AdminDashboard({ visible, onClose }) {
         </View>
 
         <View style={s.tabs} onLayout={(e) => setTw(e.nativeEvent.layout.width)}>
-          {tw ? <Animated.View style={[s.tabInd, { width: (tw - 8) / 3, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1, 2], outputRange: [0, (tw - 8) / 3, ((tw - 8) / 3) * 2] }) }] }]} /> : null}
+          {tw ? <Animated.View style={[s.tabInd, { width: (tw - 8) / 4, transform: [{ translateX: slide.interpolate({ inputRange: [0, 1, 2, 3], outputRange: [0, (tw - 8) / 4, ((tw - 8) / 4) * 2, ((tw - 8) / 4) * 3] }) }] }]} /> : null}
           {TABS.map(([k, l]) => (<TouchableOpacity key={k} activeOpacity={0.8} onPress={() => setTab(k)} style={s.tabBtn}><Text style={[s.tabText, tab === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}
         </View>
 
@@ -324,6 +412,7 @@ function AdminDashboard({ visible, onClose }) {
           {d && tab === 'dex' ? <DexTab key={key} days={days} setDays={setDays} d={d} /> : null}
           {d && tab === 'users' ? <UsersTab key="u" u={d} /> : null}
           {d && tab === 'security' ? <SecurityTab key="s" d={d} reload={() => load(false)} /> : null}
+          {d && tab === 'partners' ? <PartnersTab key="p" d={d} reload={() => load(false)} /> : null}
         </ScrollView>
       </View>
     </Modal>

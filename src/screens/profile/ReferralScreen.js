@@ -8,6 +8,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useTheme } from '../../context/ThemeContext';
 import { apiGet, apiPost } from '../../services/api';
 import PinGate from '../../components/PinGate';
+import PartnerRewards from '../../components/PartnerRewards';
 import UB3Loader from '../../components/UB3Loader';
 
 const SHADOW = '#2a1260';
@@ -341,6 +342,8 @@ export default function ReferralScreen({ navigation }) {
               })}
             </View>
           </Reveal>
+
+          <PartnerRewards />
 
           <Reveal index={5}>
             <Text style={styles.section}>Friends you invited</Text>

@@ -128,7 +128,7 @@ export default function AuthScreen({ navigation, route }) {
     refLatest.current = v;
     setRefCode(v);
     setRefState('');
-    if (v.length >= 9) {
+    if (v.length >= 3) {
       setRefState('checking');
       apiGet('/referral/check/' + encodeURIComponent(v))
         .then((r) => { if (refLatest.current === v) setRefState(r && r.valid ? 'ok' : 'bad'); })
