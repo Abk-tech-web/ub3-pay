@@ -1,0 +1,7 @@
+name: Publish update
+jobs:
+  publish:
+    type: update
+    params:
+      branch: preview
+      message: "Fixes and trade upgrade"
