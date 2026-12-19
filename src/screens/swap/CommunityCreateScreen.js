@@ -7,6 +7,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import Verified from '../../components/dex/Verified';
 import { INK, GOLD } from '../../components/dex/kit';
+import { PageIn, Drift } from '../../components/dex/live';
+import { Glow } from '../../components/PinParts';
 import { createCommunity, errorText } from '../../services/communityService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
@@ -39,12 +41,13 @@ export default function CommunityCreateScreen({ navigation }) {
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
         <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+          <Drift style={{ position: 'absolute', top: -100, right: -80 }}><Glow id="comCreate" size={280} color="#A78BFA" opacity={0.4} /></Drift>
           <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           <Text style={[styles.title, serif]}>Start a community</Text>
           <Text style={styles.heroSub}>Members follow your trades and see your daily, weekly, monthly and all-time results.</Text>
         </LinearGradient>
 
-        <View style={styles.body}>
+        <PageIn><View style={styles.body}>
           <Text style={styles.label}>Community name</Text>
           <TextInput value={name} onChangeText={setName} maxLength={30} placeholder="Ada Alpha Calls" placeholderTextColor={colors.textSecondary} style={styles.input} />
 
@@ -91,7 +94,7 @@ export default function CommunityCreateScreen({ navigation }) {
           <Pressable onPress={create} disabled={!ready || busy} style={[styles.cta, (!ready || busy) && { opacity: 0.45 }]}>
             <Text style={styles.ctaText}>{busy ? 'Creating' : 'Create community'}</Text>
           </Pressable>
-        </View>
+        </View></PageIn>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -99,7 +102,7 @@ export default function CommunityCreateScreen({ navigation }) {
 
 const getStyles = (colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  hero: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
+  hero: { overflow: 'hidden', paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 34, borderBottomRightRadius: 34 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 30, marginTop: 18 },
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20, marginTop: 8 },
@@ -116,6 +119,6 @@ const getStyles = (colors) => StyleSheet.create({
   switchTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
   verify: { marginTop: 22, padding: 14, borderRadius: 18, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, alignItems: 'flex-start', gap: 8, marginBottom: 14 },
   err: { color: '#F43F5E', marginTop: 14, textAlign: 'center' },
-  cta: { height: 52, borderRadius: 26, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
+  cta: { shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8, height: 52, borderRadius: 26, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
   ctaText: { color: '#fff', fontSize: 16, fontWeight: '800' },
 });

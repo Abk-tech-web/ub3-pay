@@ -10,6 +10,7 @@ import PriceLine from '../../components/dex/PriceLine';
 import Verified, { Avatar } from '../../components/dex/Verified';
 import { Coin, INK, GOLD, UP, DOWN, pct } from '../../components/dex/kit';
 import { followMember, trackerError } from '../../services/trackerService';
+import { RowIn, CountUp, PulseDot, Drift } from '../../components/dex/live';
 import { getCommunity, joinCommunity, leaveCommunity, saveCommunity, getCommunityMembers, ago, errorText, created } from '../../services/communityService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
@@ -82,7 +83,7 @@ export default function CommunityScreen({ navigation, route }) {
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={() => { setRefreshing(true); load(); }} />}
       >
         <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-          <Glow id="comGlow" size={320} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -130, right: -100 }} />
+          <Drift style={{ position: 'absolute', top: -130, right: -100 }}><Glow id="comGlow" size={320} color="#A78BFA" opacity={0.4} /></Drift>
           <View style={styles.heroTop}>
             {back}
             <View style={{ flex: 1 }} />
@@ -132,9 +133,9 @@ export default function CommunityScreen({ navigation, route }) {
           ))}
         </View>
 
-        <View style={styles.resultCard}>
+        <View style={[styles.resultCard, s.pct != null && { borderColor: tone + '66', shadowColor: tone, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 4 }]}>
           <Text style={styles.sub}>Return on closed trades</Text>
-          <Text style={[styles.big, serif, { color: s.pct == null ? colors.textSecondary : tone }]}>{s.pct == null ? 'No closed trades' : pct(s.pct)}</Text>
+          {s.pct == null ? <Text style={[styles.big, serif, { color: colors.textSecondary }]}>No closed trades</Text> : <CountUp value={s.pct} format={pct} style={[styles.big, serif, { color: tone }]} />}
           {s.usd != null ? <Text style={[styles.usd, { color: tone }]}>{money(s.usd)}</Text> : null}
           <View style={styles.statRow}>
             <View style={styles.stat}><Text style={[styles.statValue, serif]}>{winRate == null ? '-' : winRate + '%'}</Text><Text style={styles.sub}>Win rate</Text></View>
@@ -164,12 +165,12 @@ export default function CommunityScreen({ navigation, route }) {
         <View style={styles.section}>
           <View style={styles.rowBetween}>
             <Text style={[styles.heading, serif]}>Recent trades</Text>
-            {c.tradeDelayMin ? <Text style={styles.sub}>Shown {c.tradeDelayMin} min late</Text> : <Text style={styles.sub}>Live</Text>}
+            {c.tradeDelayMin ? <Text style={styles.sub}>Shown {c.tradeDelayMin} min late</Text> : <View style={{ flexDirection: 'row', alignItems: 'center' }}><PulseDot color="#34D399" size={5} /><Text style={styles.sub}>Live</Text></View>}
           </View>
           {!trades.length ? <Text style={styles.empty}>{c.showTrades || owner ? 'No trades to show yet.' : 'This leader keeps traded tokens private.'}</Text> : trades.map((t, i) => {
             const sell = t.side === 'sell';
             return (
-              <Pressable key={i} onPress={() => navigation.navigate('DexToken', { mint: t.mint, token: { mint: t.mint, symbol: t.symbol, icon: t.icon, chain: t.chain || 'solana' }, chain: t.chain || 'solana' })} style={styles.trade}>
+              <RowIn key={i} index={i}><Pressable onPress={() => navigation.navigate('DexToken', { mint: t.mint, token: { mint: t.mint, symbol: t.symbol, icon: t.icon, chain: t.chain || 'solana' }, chain: t.chain || 'solana' })} style={styles.trade}>
                 <Coin token={{ symbol: t.symbol, icon: t.icon }} size={40} />
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Text style={styles.tradeName}>{sell ? 'Sold' : 'Bought'} {t.symbol}{t.chain && t.chain !== 'solana' ? (t.chain === 'base' ? ' on Base' : t.chain === 'robinhood' ? ' on Robinhood' : ' on BNB') : ''}</Text>
@@ -179,7 +180,7 @@ export default function CommunityScreen({ navigation, route }) {
                   {t.pct != null ? <Text style={[styles.tradePct, { color: t.pct >= 0 ? UP : DOWN }]}>{pct(t.pct)}</Text> : <View style={[styles.tag, { backgroundColor: sell ? 'rgba(244,63,94,0.14)' : 'rgba(16,185,129,0.14)' }]}><Text style={[styles.tagText, { color: sell ? DOWN : UP }]}>{sell ? 'SELL' : 'BUY'}</Text></View>}
                   {t.usd != null ? <Text style={styles.sub}>${t.usd.toFixed(2)}</Text> : null}
                 </View>
-              </Pressable>
+              </Pressable></RowIn>
             );
           })}
         </View>

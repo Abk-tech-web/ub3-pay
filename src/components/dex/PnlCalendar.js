@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { UP, DOWN } from './kit';
 import { getCalendar } from '../../services/dexService';
+import { CountUp } from './live';
 
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -67,7 +68,7 @@ export default function PnlCalendar({ stamp }) {
   const picked = sel ? byDate[sel] : null;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, hasPnl && { borderColor: tone + '66', shadowColor: tone, shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 4 }]}>
       <View style={styles.head}>
         <Text style={styles.title}>PnL calendar</Text>
         <View style={styles.nav}>
@@ -80,7 +81,7 @@ export default function PnlCalendar({ stamp }) {
       <View style={styles.sumRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.sumLabel}>{MONTHS[ym.m]} result</Text>
-          <Text style={[styles.sumValue, hasPnl && { color: tone }]} numberOfLines={1} adjustsFontSizeToFit>{hasPnl ? money(total.pnlUsd) : '$0.00'}</Text>
+          <CountUp value={hasPnl ? total.pnlUsd : 0} format={(v) => (hasPnl ? money(v) : '$0.00')} style={[styles.sumValue, hasPnl && { color: tone }]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
         </View>
         {hasPnl && total.pnlPct != null ? (
           <View style={[styles.sumPill, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
@@ -203,7 +204,7 @@ export function CalendarButton({ stamp }) {
           <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }}>
             <Feather name="calendar" size={20} color="#fff" />
           </View>
-          <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '900', marginTop: 5 }} numberOfLines={1}>PnL</Text>
+          <Text style={{ color: has ? tone : 'rgba(255,255,255,0.85)', fontSize: 11, fontWeight: '900', marginTop: 5 }} numberOfLines={1}>{has ? label : 'PnL'}</Text>
         </Animated.View>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>

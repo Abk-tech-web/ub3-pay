@@ -13,6 +13,9 @@ import { formatNgn, formatCrypto } from '../../utils/formatters';
 import { isPositiveAmount } from '../../utils/validators';
 import TokenIcon from '../../components/TokenIcon';
 import AssetPickerModal from '../../components/AssetPickerModal';
+import { INK } from '../../components/dex/kit';
+import { Drift, PulseDot } from '../../components/dex/live';
+import { Glow } from '../../components/PinParts';
 
 const SHADOW = '#2a1260';
 
@@ -170,9 +173,9 @@ export default function SwapScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.hero, { paddingTop: insets.top + 14 }]}>
-          <View style={styles.glowA} />
-          <View style={styles.glowB} />
+        <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 14 }]}>
+          <Drift style={{ position: 'absolute', top: -110, right: -80 }}><Glow id="swapHero" size={300} color="#A78BFA" opacity={0.42} /></Drift>
+          <Drift from={1} range={14} duration={8200} style={{ position: 'absolute', bottom: -130, left: -100 }}><Glow id="swapHero2" size={280} color="#38BDF8" opacity={0.2} /></Drift>
           <View style={styles.heroTop}>
             <View style={styles.headerBadge}>
               <Feather name="repeat" size={20} color="#fff" />
@@ -183,13 +186,13 @@ export default function SwapScreen({ navigation, route }) {
             </View>
           </View>
           <View style={styles.ratePill}>
-            <Feather name="zap" size={12} color="#fff" />
+            <PulseDot color="#34D399" size={5} />
             <Text style={styles.rateText} numberOfLines={1}>{rateText}</Text>
           </View>
-        </View>
+        </LinearGradient>
 
         <View style={styles.body}>
-          <Reveal index={0} style={[styles.card, { marginTop: -34 }]}>
+          <Reveal index={0} style={[styles.card, { marginTop: -34 }, isPositiveAmount(amount) && { borderWidth: 1, borderColor: colors.violet }]}>
             <View style={styles.cardTopRow}>
               <Text style={styles.cardLabel}>You pay</Text>
               <Text style={styles.balanceText}>Available: {sellAsset ? formatCrypto(sellAsset.balance, '') : '0'}</Text>
@@ -233,7 +236,7 @@ export default function SwapScreen({ navigation, route }) {
             onPress={() => { const s = sellSymbol; setSellSymbol(buySymbol); setBuySymbol(s); setAmount(''); setQuote(null); }}
           />
 
-          <Reveal index={1} style={styles.card}>
+          <Reveal index={1} style={[styles.card, !!quote && { borderWidth: 1, borderColor: '#34D399' }]}>
             <View style={styles.cardTopRow}>
               <Text style={styles.cardLabel}>You get</Text>
               {quote && !isCryptoToCrypto ? <Text style={styles.balanceText}>after {quote.feeLabel || '1%'} fee</Text> : null}
