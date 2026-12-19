@@ -144,8 +144,10 @@ export default function DexScreen({ navigation }) {
     const off = navigation.addListener('focus', load);
     return off;
   }, [navigation]);
-  const evmPaste = !!q && chain !== 'solana' && !mineMode && /^0x[0-9a-fA-F]{40}$/.test(String(q).trim());
-  const remote = (!!q && chain === 'solana' && !mineMode) || evmPaste;
+  const evmPaste = !!q && !mineMode && /^0x[0-9a-fA-F]{40}$/.test(String(q).trim());
+  const solPaste = !!q && chain !== 'solana' && !mineMode && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q);
+  const remote = (!!q && (chain === 'solana' || solPaste) && !mineMode) || evmPaste;
+  useEffect(() => { if (solPaste) setChain('solana'); }, [solPaste]);
 
   // Wallet data: show what we already have at once, refresh quietly.
   useEffect(() => {
@@ -185,7 +187,7 @@ export default function DexScreen({ navigation }) {
     if (useMem) { setTokens(MEM[memKey]); setLoading(false); }
     else if (!refreshing) setLoading(true);
     const t = setTimeout(() => {
-      (evmPaste ? getEvmToken(chain, String(q).trim()).then((r) => ({ tokens: r && r.token ? [Object.assign({ chain: chain }, r.token)] : [] })) : remote ? searchTokens(q) : tab === 'watch' ? getWatchlist() : getMarket(chain, tab))
+      (evmPaste ? getEvmToken('detect', String(q).trim()).then((r) => { if (r && r.chain && r.chain !== chain && alive) setChain(r.chain); return { tokens: r && r.token ? [Object.assign({ chain: (r && r.chain) || chain }, r.token)] : [] }; }) : remote ? searchTokens(q) : tab === 'watch' ? getWatchlist() : getMarket(chain, tab))
         .then((r) => { if (alive) { setTokens(r.tokens || []); if (!remote && !mineMode && tab !== 'watch' && (r.tokens || []).length) MEM[memKey] = r.tokens; setTotal(r.totalUsd == null ? null : r.totalUsd); if (r.address) setAddress(r.address); if (r.evmAddress) setEvmAddress(r.evmAddress); } })
         .catch((e) => { if (alive && useMem) return; if (alive) { setTokens([]); setError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); } })
         .finally(() => { if (alive) { setLoading(false); setRefreshing(false); } });

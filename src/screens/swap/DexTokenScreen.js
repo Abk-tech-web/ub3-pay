@@ -43,6 +43,7 @@ export default function DexTokenScreen({ route, navigation }) {
   const [points, setPoints] = useState(null);
   const [retry, setRetry] = useState(0);
   const [scrub, setScrub] = useState(null);
+  const [ticks, setTicks] = useState([]);
   const [side, setSide] = useState('buy');
   const [sheet, setSheet] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -73,8 +74,8 @@ export default function DexTokenScreen({ route, navigation }) {
     if (!loaded) return undefined;
     const id = setInterval(() => {
       if (sheet || (navigation.isFocused && !navigation.isFocused())) return;
-      (evm ? getEvmToken(chain, mint) : getToken(mint)).then((r) => { if (r && r.token) { setToken(r.token); setTokTick(Date.now()); } }).catch(() => {});
-    }, 15000);
+      (evm ? getEvmToken(chain, mint) : getToken(mint)).then((r) => { if (r && r.token) { setToken(r.token); setTokTick(Date.now()); if (r.token.usdPrice > 0) setTicks((t) => t.concat([{ time: Date.now(), price: r.token.usdPrice }]).slice(-240)); } }).catch(() => {});
+    }, 6000);
     return () => clearInterval(id);
   }, [loaded, chain, mint, sheet]);
 
@@ -92,6 +93,7 @@ export default function DexTokenScreen({ route, navigation }) {
     let alive = true;
     setPoints(null);
     setScrub(null);
+    setTicks([]);
     let n = 0;
     const go = () => getTokenChart(mint, tf, chain)
       .then((r) => { if (!alive) return null; if ((r.points || []).length > 1 || n >= 2) { setPoints(r.points || []); return null; } n += 1; return new Promise((res) => setTimeout(res, 2000 * n)).then(() => alive && go()); })
@@ -100,7 +102,8 @@ export default function DexTokenScreen({ route, navigation }) {
     return () => { alive = false; };
   }, [mint, tf, retry]);
 
-  const series = points || [];
+  const baseSeries = points || [];
+  const series = baseSeries.length > 1 && ticks.length ? baseSeries.concat(ticks.filter((t) => t.time > baseSeries[baseSeries.length - 1].time)) : baseSeries;
   const first = series.length > 1 ? series[0].price : null;
   const shown = scrub ? scrub.price : token && token.usdPrice;
   const end = scrub ? scrub.price : series.length > 1 ? series[series.length - 1].price : null;

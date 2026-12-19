@@ -122,8 +122,8 @@ export default function SwapScreen({ navigation, route }) {
   const C2C = ['SOL', 'BNB', 'ETH', 'USDC', 'USDT'];
   const [sellNet, setSellNet] = useState('');
   const [buyNet, setBuyNet] = useState('');
-  const NETS = { USDC: ['solana', 'base'], USDT: ['solana', 'bsc', 'base'], ETH: ['base', 'arbitrum', 'optimism'] };
-  const NET_LABEL = { solana: 'Solana', base: 'Base', arbitrum: 'Arbitrum', optimism: 'Optimism', bsc: 'BNB Chain' };
+  const NETS = { USDC: ['solana', 'base'], USDT: ['solana', 'bsc', 'base'], ETH: ['base', 'arbitrum', 'optimism', 'robinhood'] };
+  const NET_LABEL = { solana: 'Solana', base: 'Base', arbitrum: 'Arbitrum', optimism: 'Optimism', robinhood: 'Robinhood', bsc: 'BNB Chain' };
   const sellNets = NETS[sellSymbol] || null;
   const buyNets = NETS[buySymbol] || null;
   const sellChain = sellNets ? (sellNets.indexOf(sellNet) >= 0 ? sellNet : sellNets[0]) : '';
@@ -143,7 +143,7 @@ export default function SwapScreen({ navigation, route }) {
     return () => { alive = false; clearTimeout(t); };
   }, [amount, sellSymbol, buySymbol, sellChain, buyChain]);
 
-  const chainMatch = (id, want) => { const k = String(id == null ? '' : id).toLowerCase().replace(/[^a-z0-9]/g, ''); const w = String(want || '').toLowerCase(); if (k === w) return true; if (w === 'solana') return k.indexOf('sol') === 0; if (w === 'base') return k.indexOf('base') >= 0 || /8453$/.test(k); if (w === 'bsc') return k === 'bsc' || k.indexOf('bnb') >= 0 || k.indexOf('binance') >= 0 || /(^|[^0-9])56$/.test(k) || k === '56'; if (w === 'arbitrum') return k.indexOf('arb') >= 0 || /42161$/.test(k); if (w === 'optimism') return k.indexOf('opt') >= 0 || /(^|[^0-9])10$/.test(k) || k === '10'; return false; };
+  const chainMatch = (id, want) => { const k = String(id == null ? '' : id).toLowerCase().replace(/[^a-z0-9]/g, ''); const w = String(want || '').toLowerCase(); if (k === w) return true; if (w === 'solana') return k.indexOf('sol') === 0; if (w === 'base') return k.indexOf('base') >= 0 || /8453$/.test(k); if (w === 'bsc') return k === 'bsc' || k.indexOf('bnb') >= 0 || k.indexOf('binance') >= 0 || /(^|[^0-9])56$/.test(k) || k === '56'; if (w === 'arbitrum') return k.indexOf('arb') >= 0 || /42161$/.test(k); if (w === 'optimism') return k.indexOf('opt') >= 0 || /(^|[^0-9])10$/.test(k) || k === '10'; if (w === 'robinhood') return k.indexOf('robinhood') >= 0 || /4663$/.test(k); return false; };
   const SWAP_CHAIN = { SOL: 'solana', BNB: 'bsc', ETH: 'base', USDC: 'solana', USDT: 'solana' };
   const sellAsset = (c2cOk || (ngnSellOk && !!sellNets))
     ? assets.find((a) => a.symbol === sellSymbol && chainMatch(a.chainId, sellChain || SWAP_CHAIN[sellSymbol]))
@@ -249,6 +249,7 @@ export default function SwapScreen({ navigation, route }) {
               </Pressable>
               <Text style={styles.receiveAmount} numberOfLines={1} adjustsFontSizeToFit>{receiveText}</Text>
             </View>
+            {quote && c2cOk && quote.usdOut > 0 && ['USDC', 'USDT'].indexOf(buySymbol) < 0 ? <Text style={{ color: colors.textSecondary, fontSize: 13, marginTop: 6, textAlign: 'right' }}>{'\u2248 $' + Number(quote.usdOut).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text> : null}
           </Reveal>
 
           {isCryptoToCrypto && buyNets ? (
@@ -264,7 +265,7 @@ export default function SwapScreen({ navigation, route }) {
           {isCryptoToCrypto && !c2cOk ? (
             <View style={styles.comingSoon}>
               <Feather name="alert-circle" size={16} color="#f59e0b" />
-              <Text style={styles.comingSoonText}>Only SOL, BNB, ETH (Base, Arbitrum or Optimism), USDC (Solana or Base) and USDT (Solana, BNB Chain or Base) can be swapped with each other for now. More coins are coming soon.</Text>
+              <Text style={styles.comingSoonText}>Only SOL, BNB, ETH (Base, Arbitrum, Optimism or Robinhood), USDC (Solana or Base) and USDT (Solana, BNB Chain or Base) can be swapped with each other for now. More coins are coming soon.</Text>
             </View>
           ) : null}
 
@@ -284,6 +285,15 @@ export default function SwapScreen({ navigation, route }) {
                 <Text style={styles.sumLabel}>You get</Text>
                 <Text style={[styles.sumValue, { color: colors.violet }]}>{receiveText}</Text>
               </View>
+              {quote.usdOut > 0 && ['USDC', 'USDT'].indexOf(buySymbol) < 0 ? (
+                <View>
+                  <View style={styles.sumDivider} />
+                  <View style={styles.sumRow}>
+                    <Text style={styles.sumLabel}>Worth about</Text>
+                    <Text style={styles.sumValue}>{'\u2248 $' + Number(quote.usdOut).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
           {c2cOk && (sellSymbol === 'ETH' || buySymbol === 'ETH') ? (
