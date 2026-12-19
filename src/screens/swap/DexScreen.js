@@ -9,7 +9,8 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import ChainIcon from '../../components/dex/ChainIcon';
-import ChainStats from '../../components/dex/ChainStats';
+import ChainStats, { useChainVolumes } from '../../components/dex/ChainStats';
+import { WordmarkSlim, Ticker, HotRow, ChainChip } from '../../components/dex/home';
 import { getAlerts } from '../../services/trackerService';
 import CommunitiesHome from '../../components/dex/CommunitiesHome';
 import MyTokens from '../../components/dex/MyTokens';
@@ -72,6 +73,8 @@ export default function DexScreen({ navigation }) {
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
   const [chain, setChain] = useState('solana');
+  const vols = useChainVolumes();
+  const topChain = (() => { const s = CHAINS.map(([k]) => [k, vols[k] || 0]).sort((a, b) => b[1] - a[1]); return s[0] && s[0][1] > 0 ? s[0][0] : ''; })();
   const [tab, setTab] = useState('trending');
   const [mode, setMode] = useState('market');
   const [query, setQuery] = useState('');
@@ -219,13 +222,14 @@ export default function DexScreen({ navigation }) {
     const mine = mineMode && item.holding != null;
     return (
       <RowIn index={index}><Pressable onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border, transform: [{ scale: 0.985 }] }]}>
-        {ranked ? <Text style={[styles.rank, serif]}>{index + 1}</Text> : null}
+        {ranked ? <Text style={[styles.rank, serif, index < 3 && { color: ['#FBBF24', '#CBD5E1', '#F59E0B'][index] }]}>{index + 1}</Text> : null}
         <Coin token={item} />
         <View style={styles.names}>
           <View style={styles.symbolRow}>
             <Text style={styles.symbol} numberOfLines={1}>{item.symbol}</Text>
             {item.verified === true ? <Feather name="check-circle" size={12} color={colors.violet} /> : null}
             {item.verified === false ? <Feather name="alert-triangle" size={12} color={colors.warning} /> : null}
+            {!mine && Math.abs(item.change24h || 0) >= 25 ? <Feather name="zap" size={12} color={up ? UP : DOWN} /> : null}
           </View>
           <Text style={styles.sub} numberOfLines={1}>
             {mine ? num(item.holding) + ' ' + item.symbol : (item.mcap ? formatCompact(item.mcap) + ' market cap' : formatCompact(item.liquidity) + ' liquidity')}
@@ -242,20 +246,23 @@ export default function DexScreen({ navigation }) {
     );
   };
 
+  const movers = (!q && !mineMode && !commMode ? tokens : []).filter((t) => t.change24h != null).slice(0, 14);
+  const hot = tab === 'trending' && movers.length >= 3 ? movers.slice().sort((a, b) => Math.abs(b.change24h) - Math.abs(a.change24h)).slice(0, 8) : [];
   const heading = q ? 'Results' : mineMode ? 'Wallet' : TABS.find((x) => x[0] === tab)[1];
   const empty = error || (q ? 'No token matches that. Check the spelling or paste its address.' : mineMode ? 'You have not bought any tokens yet. Switch to Market and make your first trade.' : tab === 'watch' ? 'Your watchlist is empty. Open any token and tap the star to keep it here.' : tab === 'trending' ? 'Nothing to show right now.' : 'No tokens with enough liquidity in this list right now.');
 
   const top = (
     <>
+      <Ticker items={movers} />
       <View style={styles.modeWrap} onLayout={(e) => setModeW(e.nativeEvent.layout.width)}>
         {modeW ? <Animated.View pointerEvents="none" style={[styles.pill, { left: pillL, width: Animated.subtract(pillR, pillL) }]} /> : null}
         {MODES.map(([k, label, caption, icon], i) => {
           const on = mode === k;
           return (
             <Pressable key={k} onPress={() => pick(k, i)} style={({ pressed }) => [styles.tile, pressed && { transform: [{ scale: 0.96 }] }]}>
-              {icon === 'wallet' ? <WalletIcon3D size={36} style={{ marginTop: -6, marginBottom: -5 }} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
+              {icon === 'wallet' ? <WalletIcon3D size={28} style={{ marginTop: -4, marginBottom: -3 }} /> : <Feather name={icon} size={19} color={on ? colors.violet : colors.textSecondary} />}
               <Text style={[styles.tileLabel, serif, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
-              <Text style={[styles.tileCaption, on && { color: colors.violet }]} numberOfLines={1}>{caption}</Text>
+
             </Pressable>
           );
         })}
@@ -268,10 +275,12 @@ export default function DexScreen({ navigation }) {
         </View>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={[styles.trackTitle, serif]}>Wallet tracker</Text>
-          <Text style={styles.trackSub} numberOfLines={2}>{unread ? unread + ' new alert' + (unread > 1 ? 's' : '') + '. Tap to see what your tracked wallets did.' : 'Follow any wallet on Solana, Base or BNB. Get an alert when it buys, sells or sends.'}</Text>
+          <Text style={styles.trackSub} numberOfLines={2}>{unread ? unread + ' new alert' + (unread > 1 ? 's' : '') + '. Tap to see what your tracked wallets did.' : 'Get an alert when any wallet buys or sells'}</Text>
         </View>
         <Feather name="chevron-right" size={20} color={colors.textSecondary} />
       </Pressable>
+
+      {hot.length ? <HotRow items={hot} onOpen={open} colors={colors} /> : null}
 
       {q || mineMode || commMode ? null : (
         <View style={styles.tabs}>
@@ -300,10 +309,11 @@ export default function DexScreen({ navigation }) {
           {navigation.getState && navigation.getState().index > 0 ? (
             <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           ) : null}
-          <View>
-            <Wordmark styles={styles} />
-            <Text style={styles.subtitle}>{mineMode ? 'Tokens you hold in your wallet' : commMode ? 'Follow traders and copy their ideas' : SUBTITLE[chain]}</Text>
+          <View style={{ flex: 1 }}>
+            <WordmarkSlim />
+            <Text style={styles.subtitle} numberOfLines={1}>{SUBTITLE[chain]}</Text>
           </View>
+          <ChainStats chain={chain} />
         </View>
         <View style={styles.search}>
           <Feather name="search" size={18} color={GOLD} />
@@ -318,15 +328,11 @@ export default function DexScreen({ navigation }) {
           />
           {query ? <Pressable onPress={() => setQuery('')} hitSlop={10}><Feather name="x" size={18} color="#fff" /></Pressable> : null}
         </View>
-        <View style={styles.chains}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, marginTop: 10 }} contentContainerStyle={styles.chains}>
           {CHAINS.map(([k, label]) => (
-            <Pressable key={k} onPress={() => { setChain(k); setQuery(''); go('market'); }} style={[styles.chain, chain === k && styles.chainOn]}>
-              <ChainIcon chain={k} label={label} size={18} />
-              <Text style={[styles.chainText, chain === k && { color: '#fff' }]}>{label}</Text>
-            </Pressable>
+            <ChainChip key={k} chain={k} label={label} on={chain === k} volume={vols[k]} top={k === topChain} onPress={() => { setChain(k); setQuery(''); go('market'); }} />
           ))}
-        </View>
-                      <ChainStats chain={chain} />
+        </ScrollView>
       </LinearGradient>
       ) : (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
@@ -412,27 +418,27 @@ const getStyles = (colors) => StyleSheet.create({
   wmEx: { color: '#7DD3FC', fontSize: 40, fontWeight: '300', letterSpacing: -1, marginLeft: 8 },
   trackBadge: { position: 'absolute', top: -5, right: -5, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#F43F5E', alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '900' },
-  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 14, padding: 14, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  trackIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(124,58,237,0.12)', alignItems: 'center', justifyContent: 'center' },
-  trackTitle: { color: colors.textPrimary, fontSize: 16 },
+  trackCard: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 10, padding: 10, borderRadius: 18, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  trackIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: 'rgba(124,58,237,0.12)', alignItems: 'center', justifyContent: 'center' },
+  trackTitle: { color: colors.textPrimary, fontSize: 14 },
   trackSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 17 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
   title: { color: '#fff', fontSize: 32, letterSpacing: 0.3 },
   slimTitle: { color: '#fff', fontSize: 28, letterSpacing: 0.3 },
-  subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 8, letterSpacing: 0.3 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, height: 50, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)' },
+  subtitle: { color: 'rgba(255,255,255,0.72)', fontSize: 12, marginTop: 3, letterSpacing: 0.3 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, height: 46, paddingHorizontal: 16, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.1)' },
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
-  chains: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  chains: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
   chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
   chainOn: { backgroundColor: 'rgba(125,211,252,0.2)', borderColor: 'rgba(125,211,252,0.9)', shadowColor: '#7DD3FC', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
-  modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
-  tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
+  modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 14, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  tile: { flex: 1, alignItems: 'center', paddingVertical: 9, paddingHorizontal: 4, borderRadius: 19 },
   pill: { position: 'absolute', top: 5, bottom: 5, borderRadius: 19, backgroundColor: 'rgba(124,58,237,0.14)' },
   tileIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(139,92,246,0.14)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' },
-  tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },
+  tileLabel: { color: colors.textSecondary, fontSize: 13, marginTop: 3 },
   tileCaption: { color: colors.textSecondary, fontSize: 10.5, marginTop: 3, opacity: 0.85 },
   tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 8 },
   subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 999, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent' },

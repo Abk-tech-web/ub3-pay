@@ -123,7 +123,23 @@ function FeedRow({ it, fresh, color, now }) {
   );
 }
 
-// "Chain stats" button in the Dex header. Opens a live screen: volume, TPS, blocks and a feed of what the chain is doing right now.
+// Live 24h volume for every chain, shared with the Dex home chips.
+export function useChainVolumes() {
+  const [, setT] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const run = () => CHAINS.forEach(([k]) => apiGet('/dex/chain-stats?chain=' + k).then((r) => { store.stats[k] = r; if (alive) setT((n) => n + 1); }).catch(() => {}));
+    run();
+    const id = setInterval(run, 60000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  const out = {};
+  CHAINS.forEach(([k]) => { const s = store.stats[k]; out[k] = s && s.volume24h != null ? s.volume24h : null; });
+  return out;
+}
+export { compact as compactMoney };
+
+// "Hot chains" button in the Dex header. Opens a live screen: volume, TPS, blocks and a feed of what the chain is doing right now.
 export default function ChainStats({ chain }) {
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
@@ -165,21 +181,25 @@ export default function ChainStats({ chain }) {
 
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} hitSlop={8} style={{ position: 'absolute', right: 16, top: 76, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 18, paddingLeft: 8, paddingRight: 12, paddingVertical: 6 }}>
-        <Pulse size={6} />
-        <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800', marginLeft: 2 }}>Chain stats</Text>
+      <Pressable onPress={() => setOpen(true)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.14)', borderWidth: 1, borderColor: 'rgba(251,191,36,0.45)', borderRadius: 16, paddingLeft: 10, paddingRight: 12, paddingVertical: 6 }}>
+        <Feather name="bar-chart-2" size={16} color="#FBBF24" />
+        <View style={{ marginLeft: 7 }}>
+          <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Hot chains</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}><Pulse size={4} /><Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 10, fontWeight: '700' }}>Live volume</Text></View>
+        </View>
       </Pressable>
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, backgroundColor: BG, paddingTop: insets.top + 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 12 }}>
             <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>Chain stats</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>Hot chains</Text></View>
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2 }}><Pulse size={6} /><Text style={{ color: UP, fontSize: 11.5, fontWeight: '800', letterSpacing: 1 }}>LIVE</Text><Text style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, marginLeft: 8 }}>{updated == null ? 'connecting...' : 'updated ' + (updated < 3 ? 'just now' : updated + 's ago')}</Text></View>
             </View>
             <Pressable onPress={() => setOpen(false)} hitSlop={10} style={{ backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 9 }}><Text style={{ color: '#fff', fontWeight: '800' }}>Close</Text></Pressable>
           </View>
 
           <ScrollView contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: insets.bottom + 40 }} showsVerticalScrollIndicator={false}>
+            <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: 13, lineHeight: 19, paddingHorizontal: 8, marginBottom: 14 }}>See where the money is moving right now. More volume means more people are trading on that chain, so its tokens are usually easier to buy and sell.</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 14 }} contentContainerStyle={{ paddingHorizontal: 4 }}>
               {CHAINS.map(([k, label, c]) => (
                 <Pressable key={k} onPress={() => setPick(k)} style={{ marginRight: 8 }}>
@@ -223,14 +243,14 @@ export default function ChainStats({ chain }) {
               </View>
               {feed.length ? feed.map((it) => <FeedRow key={pick + it.id} it={it} fresh={!!fresh[it.id]} color={cols[1]} now={now} />) : <Text style={{ color: 'rgba(255,255,255,0.5)', paddingHorizontal: 6 }}>Waiting for the chain...</Text>}
 
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 20, marginBottom: 10, paddingHorizontal: 6 }}>All chains</Text>
-              {CHAINS.map(([k, label, c]) => {
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16, marginTop: 20, marginBottom: 10, paddingHorizontal: 6 }}>Busiest chains today</Text>
+              {CHAINS.slice().sort((p1, p2) => ((store.stats[p2[0]] || {}).volume24h || 0) - ((store.stats[p1[0]] || {}).volume24h || 0)).map(([k, label, c], rank) => {
                 const x = store.stats[k] || {}; const l = store.live[k] || {};
                 return (
                   <Pressable key={k} onPress={() => setPick(k)} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: CARD, borderRadius: 16, padding: 14, marginBottom: 8, borderWidth: 1, borderColor: pick === k ? c[1] : LINE }}>
                     <LinearGradient colors={c} style={{ width: 10, height: 38, borderRadius: 5, marginRight: 12 }} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{label}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>{label}</Text>{rank === 0 && x.volume24h > 0 ? <View style={{ marginLeft: 8, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: 'rgba(251,191,36,0.18)' }}><Text style={{ color: '#FBBF24', fontSize: 10, fontWeight: '900', letterSpacing: 0.5 }}>MOST ACTIVE</Text></View> : null}</View>
                       <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, marginTop: 2 }}>Block {grp(l.block != null ? l.block : x.block)}</Text>
                     </View>
                     <View style={{ alignItems: 'flex-end', width: 130 }}>
