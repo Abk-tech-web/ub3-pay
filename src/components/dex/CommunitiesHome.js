@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../UB3Loader';
 import Verified, { Avatar } from './Verified';
 import { INK, GOLD, UP, DOWN, pct } from './kit';
+import { RowIn } from './live';
 import { exploreCommunities, myCommunities, joinCommunity, errorText, created } from '../../services/communityService';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
@@ -125,12 +126,13 @@ export default function CommunitiesHome({ navigation, header }) {
         <Text style={styles.empty}>{view === 'joined' ? 'You have not joined a community yet. Open Discover and follow a trader.' : 'No communities yet. Be the first to start one.'}</Text>
       ) : null}
 
-      {!loading && list.map((c) => {
+      {!loading && list.map((c, idx) => {
         const r = c[key] || {};
         const up = (r.pct || 0) >= 0;
         return (
-          <Pressable key={c.handle} onPress={() => open(c)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+          <RowIn key={c.handle} index={idx}><Pressable onPress={() => open(c)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
             <View style={styles.cardTop}>
+              {view === 'discover' && sort === 'top' && idx < 3 ? <View style={{ width: 24, height: 24, borderRadius: 12, marginRight: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: ['#FBBF24', '#CBD5E1', '#D97706'][idx] }}><Text style={{ color: '#1E1B4B', fontSize: 12, fontWeight: '900' }}>{idx + 1}</Text></View> : null}
               <Avatar name={c.leader.name} photoUrl={c.leader.photoUrl} size={48} />
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.name} numberOfLines={1}>{c.name}</Text>
@@ -154,7 +156,7 @@ export default function CommunitiesHome({ navigation, header }) {
                 </Pressable>
               )}
             </View>
-          </Pressable>
+          </Pressable></RowIn>
         );
       })}
     </ScrollView>
@@ -170,11 +172,11 @@ const getStyles = (colors) => StyleSheet.create({
   mineTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '800' },
   seg: { flexDirection: 'row', marginHorizontal: 20, marginTop: 16, backgroundColor: colors.bgCard, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.border },
   segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 40, borderRadius: 18 },
-  segOn: { backgroundColor: colors.violet },
+  segOn: { backgroundColor: colors.violet, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   segText: { color: colors.textSecondary, fontSize: 14, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, marginTop: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: 17, borderWidth: 1, borderColor: colors.border },
-  chipOn: { borderColor: colors.violet, backgroundColor: colors.bgCard },
+  chipOn: { borderColor: colors.violet, backgroundColor: 'rgba(124,58,237,0.14)' },
   chipText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   card: { marginHorizontal: 20, marginTop: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
@@ -184,7 +186,7 @@ const getStyles = (colors) => StyleSheet.create({
   pill: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12 },
   pillText: { fontSize: 13, fontWeight: '900' },
   cardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
-  join: { backgroundColor: colors.violet, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 16 },
+  join: { backgroundColor: colors.violet, paddingHorizontal: 22, paddingVertical: 9, borderRadius: 999, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
   joinText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   joined: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   joinedText: { color: colors.violet, fontSize: 13, fontWeight: '800' },

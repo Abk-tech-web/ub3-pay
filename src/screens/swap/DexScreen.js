@@ -16,6 +16,7 @@ import MyTokens from '../../components/dex/MyTokens';
 import ImportWallet from '../../components/dex/ImportWallet';
 import { useImportedWallet, setActive, removeWallet } from '../../services/importedWallet';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
+import { FlashPrice, RowIn, LiveAge, Momentum, Drift } from '../../components/dex/live';
 import WalletIcon3D from '../../components/dex/WalletIcon3D';
 import { getMarket, getPortfolio, getWatchlist, searchTokens, getEvmToken, formatPrice, formatCompact } from '../../services/dexService';
 
@@ -189,6 +190,20 @@ export default function DexScreen({ navigation }) {
     return () => { alive = false; clearTimeout(t); };
   }, [remote ? q : '', chain, tab, mode, reload, wallet.active, wallet.address]);
 
+  // Prices refresh quietly every 20s while the market list is on screen, so changes flash live.
+  const [updated, setUpdated] = useState(Date.now());
+  useEffect(() => {
+    if (mode !== 'market' || remote || tab === 'watch' || loading) return undefined;
+    setUpdated(Date.now());
+    const id = setInterval(() => {
+      if (navigation.isFocused && !navigation.isFocused()) return;
+      getMarket(chain, tab).then((r) => {
+        if (r && (r.tokens || []).length) { MEM[chain + ':' + tab] = r.tokens; setTokens(r.tokens); setUpdated(Date.now()); }
+      }).catch(() => {});
+    }, 20000);
+    return () => clearInterval(id);
+  }, [mode, chain, tab, remote, loading]);
+
   const shown = q && !remote
     ? tokens.filter((t) => (t.symbol + ' ' + t.name + ' ' + t.mint).toLowerCase().indexOf(q.toLowerCase()) >= 0)
     : tokens;
@@ -203,7 +218,7 @@ export default function DexScreen({ navigation }) {
     const ranked = !q && !mineMode && tab === 'trending';
     const mine = mineMode && item.holding != null;
     return (
-      <Pressable onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border }]}>
+      <RowIn index={index}><Pressable onPress={() => open(item)} style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border, transform: [{ scale: 0.985 }] }]}>
         {ranked ? <Text style={[styles.rank, serif]}>{index + 1}</Text> : null}
         <Coin token={item} />
         <View style={styles.names}>
@@ -217,12 +232,13 @@ export default function DexScreen({ navigation }) {
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={[styles.price, serif]}>{mine ? usd(item.valueUsd) : formatPrice(item.usdPrice)}</Text>
+          <FlashPrice value={mine ? item.valueUsd : item.usdPrice} style={[styles.price, serif]}>{mine ? usd(item.valueUsd) : formatPrice(item.usdPrice)}</FlashPrice>
           {shownPct == null ? <Text style={[styles.change, { color: colors.textSecondary }]}>{mine ? 'No buy record' : '-'}</Text> : (
             <Text style={[styles.change, { color: up ? UP : DOWN, marginTop: 4 }]}>{(up ? '\u25B2 ' : '\u25BC ') + pct(Math.abs(shownPct)).replace(/^[+-]/, '')}</Text>
           )}
+          <Momentum pct={shownPct} />
         </View>
-      </Pressable>
+      </Pressable></RowIn>
     );
   };
 
@@ -262,8 +278,8 @@ export default function DexScreen({ navigation }) {
           {TABS.map(([k, label, icon, tone]) => {
             const on = tab === k;
             return (
-              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { backgroundColor: 'rgba(124,58,237,0.12)' }]}>
-                <Feather name={icon} size={14} color={on ? colors.violet : colors.textSecondary} />
+              <Pressable key={k} onPress={() => setTab(k)} style={[styles.subTab, on && { backgroundColor: tone + '1F', borderColor: tone + '66' }]}>
+                <Feather name={icon} size={14} color={on ? tone : colors.textSecondary} />
                 <Text style={[styles.subTabText, on && { color: colors.textPrimary }]} numberOfLines={1}>{label}</Text>
               </Pressable>
             );
@@ -278,7 +294,8 @@ export default function DexScreen({ navigation }) {
       <Animated.View style={{ flex: 1 }}>
       {mode === 'market' ? (
       <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-        <Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} style={{ position: 'absolute', top: -130, right: -100 }} />
+        <Drift style={{ position: 'absolute', top: -130, right: -100 }}><Glow id="dexHero" size={320} color="#A78BFA" opacity={0.45} /></Drift>
+        <Drift from={1} range={14} duration={8200} style={{ position: 'absolute', bottom: -150, left: -120 }}><Glow id="dexHero2" size={300} color="#38BDF8" opacity={0.22} /></Drift>
         <View style={styles.heroTop}>
           {navigation.getState && navigation.getState().index > 0 ? (
             <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
@@ -350,7 +367,7 @@ export default function DexScreen({ navigation }) {
         <>
       {loading ? <ScrollView showsVerticalScrollIndicator={false}>{top}
       <View style={styles.listHead}>
-        <Text style={[styles.heading, serif]}>{heading}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[styles.heading, serif]}>{heading}</Text>{!q && !mineMode && tab !== 'watch' ? <LiveAge since={updated} /> : null}</View>
         <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : chain === 'robinhood' ? 'Trade with USDG or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
@@ -358,7 +375,7 @@ export default function DexScreen({ navigation }) {
         <FlatList
           ListHeaderComponent={<>{top}
       <View style={styles.listHead}>
-        <Text style={[styles.heading, serif]}>{heading}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[styles.heading, serif]}>{heading}</Text>{!q && !mineMode && tab !== 'watch' ? <LiveAge since={updated} /> : null}</View>
         <Text style={styles.sub}>{mineMode ? 'Value in your wallet' : chain === 'solana' ? 'Price and 24h change' : chain === 'base' ? 'Trade with USDC or ETH' : chain === 'robinhood' ? 'Trade with USDG or ETH' : 'Trade with USDT, USDC or BNB'}</Text>
       </View>
 
@@ -408,7 +425,7 @@ const getStyles = (colors) => StyleSheet.create({
   input: { flex: 1, color: '#fff', fontSize: 14, padding: 0 },
   chains: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   chain: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'transparent' },
-  chainOn: { backgroundColor: 'rgba(255,255,255,0.18)', borderColor: 'rgba(125,211,252,0.7)' },
+  chainOn: { backgroundColor: 'rgba(125,211,252,0.2)', borderColor: 'rgba(125,211,252,0.9)', shadowColor: '#7DD3FC', shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
   chainText: { color: 'rgba(255,255,255,0.6)', fontSize: 13.5, fontWeight: '700' },
   modeWrap: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, padding: 5, gap: 4, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   tile: { flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, borderRadius: 19 },
@@ -418,7 +435,7 @@ const getStyles = (colors) => StyleSheet.create({
   tileLabel: { color: colors.textSecondary, fontSize: 14, marginTop: 7 },
   tileCaption: { color: colors.textSecondary, fontSize: 10.5, marginTop: 3, opacity: 0.85 },
   tabs: { flexDirection: 'row', paddingHorizontal: 20, marginTop: 14, gap: 8 },
-  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 999, backgroundColor: 'transparent' },
+  subTab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: 999, backgroundColor: 'transparent', borderWidth: 1, borderColor: 'transparent' },
   subTabText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   total: { marginHorizontal: 20, marginTop: 14, padding: 16, borderRadius: 22, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.violet },
   totalValue: { color: colors.textPrimary, fontSize: 30, marginTop: 4 },

@@ -13,6 +13,7 @@ import Holders from '../../components/dex/Holders';
 import EvmHolders from '../../components/dex/EvmHolders';
 import PnlShare from '../../components/dex/PnlCard';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
+import { FlashPrice, LiveAge, Drift, PageIn, SafetyCard } from '../../components/dex/live';
 import { useAuth } from '../../context/AuthContext';
 import { useWallet } from '../../context/WalletContext';
 import { getToken, getEvmToken, getPnl, getPnlEvm, getTokenChart, getLimits, cancelLimit, formatPrice, formatCompact, isWatched, loadWatchKeys, setWatched } from '../../services/dexService';
@@ -65,6 +66,17 @@ export default function DexTokenScreen({ route, navigation }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // The price refreshes quietly every 15s while this page is open, so it flashes with each change.
+  const [tokTick, setTokTick] = useState(Date.now());
+  useEffect(() => {
+    if (!loaded) return undefined;
+    const id = setInterval(() => {
+      if (sheet || (navigation.isFocused && !navigation.isFocused())) return;
+      (evm ? getEvmToken(chain, mint) : getToken(mint)).then((r) => { if (r && r.token) { setToken(r.token); setTokTick(Date.now()); } }).catch(() => {});
+    }, 15000);
+    return () => clearInterval(id);
+  }, [loaded, chain, mint, sheet]);
+
   const loadOrders = useCallback(() => getLimits(chain, mint).then((r) => setOrders(r.orders || [])).catch(() => {}), [chain, mint]);
   useEffect(() => { loadOrders(); }, [loadOrders]);
   const cancel = (id) => cancelLimit(id).then(loadOrders).catch(loadOrders);
@@ -113,16 +125,17 @@ export default function DexTokenScreen({ route, navigation }) {
   const stat = (label, value) => (
     <View style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>
-      <View style={styles.leader} />
-      <Text style={[styles.statValue, serif]}>{value}</Text>
+      <Text style={[styles.statValue, serif]} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
     </View>
   );
 
   return (
     <View style={styles.root}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
+        <PageIn>
         <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-          <Glow id="tokenHero" size={340} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -140, right: -110 }} />
+          <Drift style={{ position: 'absolute', top: -140, right: -110 }}><Glow id="tokenHero" size={340} color="#A78BFA" opacity={0.4} /></Drift>
+          <Drift from={1} range={14} duration={8000} style={{ position: 'absolute', bottom: -170, left: -120 }}><Glow id="tokenTrend" size={300} color={trend} opacity={0.3} /></Drift>
           <View style={styles.heroTop}>
             <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
             {token ? <Coin token={token} size={40} ring={GOLD} /> : null}
@@ -136,7 +149,7 @@ export default function DexTokenScreen({ route, navigation }) {
               <Text style={styles.copyText}>{copied ? 'Copied' : mint.slice(0, 4) + '...' + mint.slice(-4)}</Text>
             </Pressable>
           </View>
-          <Text style={[styles.price, serif]} numberOfLines={1} adjustsFontSizeToFit>{formatPrice(shown)}</Text>
+          <FlashPrice value={token && token.usdPrice} style={[styles.price, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} wrapStyle={{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: 24 }}>{formatPrice(shown)}</FlashPrice>
           <View style={styles.changeRow}>
             {pnl && pnl.hasTrades && pnl.pnlPct != null && holding > 0 ? (
               <>
@@ -149,6 +162,8 @@ export default function DexTokenScreen({ route, navigation }) {
                 <Text style={styles.name}>{period}</Text>
               </>
             )}
+            <View style={{ flex: 1 }} />
+            <LiveAge since={tokTick} />
           </View>
         </LinearGradient>
 
@@ -176,14 +191,14 @@ export default function DexTokenScreen({ route, navigation }) {
             <View style={styles.quickRow}>
               <Text style={styles.quickLabel}>Buy</Text>
               {[1, 5, 10, 25].filter((u) => u >= (extra.minUsd || (evm ? 1 : 5))).map((u) => (
-                <Pressable key={'b' + u} onPress={() => quickTrade('buy', { usd: u })} style={[styles.quickChip, { borderColor: UP }]}><Text style={[styles.quickText, { color: UP }]}>{'$' + u}</Text></Pressable>
+                <Pressable key={'b' + u} onPress={() => quickTrade('buy', { usd: u })} style={({ pressed }) => [styles.quickChip, { borderColor: UP, backgroundColor: 'rgba(16,185,129,0.1)' }, pressed && { transform: [{ scale: 0.93 }], backgroundColor: 'rgba(16,185,129,0.28)' }]}><Text style={[styles.quickText, { color: UP }]}>{'$' + u}</Text></Pressable>
               ))}
             </View>
             {holding > 0 ? (
               <View style={styles.quickRow}>
                 <Text style={styles.quickLabel}>Sell</Text>
                 {[[0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, 'All']].map(([f, l]) => (
-                  <Pressable key={'s' + f} onPress={() => quickTrade('sell', { pct: f })} style={[styles.quickChip, { borderColor: DOWN }]}><Text style={[styles.quickText, { color: DOWN }]}>{l}</Text></Pressable>
+                  <Pressable key={'s' + f} onPress={() => quickTrade('sell', { pct: f })} style={({ pressed }) => [styles.quickChip, { borderColor: DOWN, backgroundColor: 'rgba(244,63,94,0.1)' }, pressed && { transform: [{ scale: 0.93 }], backgroundColor: 'rgba(244,63,94,0.28)' }]}><Text style={[styles.quickText, { color: DOWN }]}>{l}</Text></Pressable>
                 ))}
               </View>
             ) : null}
@@ -258,36 +273,10 @@ export default function DexTokenScreen({ route, navigation }) {
 
         {evm && token ? <EvmHolders chain={chain} addr={mint} symbol={token.symbol} price={token.usdPrice} /> : null}
 
-        {evm ? (
-          <View style={styles.section}>
-            <Text style={[styles.heading, serif]}>Safety check</Text>
-            {token && token.checks && token.checks.length ? token.checks.map((c, i) => (
-              <View key={i} style={styles.check}>
-                <Feather name={c.level === 'danger' ? 'x-octagon' : c.level === 'warn' ? 'alert-triangle' : c.level === 'good' ? 'shield' : 'info'} size={16} color={c.level === 'danger' ? DOWN : c.level === 'warn' ? colors.warning : c.level === 'good' ? UP : colors.textSecondary} />
-                <Text style={[styles.checkText, c.level === 'danger' && { color: DOWN, fontWeight: '800' }]}>{c.text}</Text>
-              </View>
-            )) : (
-              <View style={styles.check}>
-                <Feather name="info" size={16} color={colors.textSecondary} />
-                <Text style={styles.checkText}>Checking this token on {chainName}. Treat it as risky until the scan finishes.</Text>
-              </View>
-            )}
-            <Text style={[styles.checkText, { marginTop: 8, opacity: 0.75 }]}>Scans catch many scams but not all. Prices can still fall sharply.</Text>
-          </View>
-        ) : null}
+        {evm ? <SafetyCard colors={colors} checks={token && token.checks} pendingText={'Checking this token on ' + chainName + '. Treat it as risky until the scan finishes.'} note="Scans catch many scams but not all. Prices can still fall sharply." /> : null}
 
-        {token && token.warnings && !evm ? (
-          <View style={styles.section}>
-            <Text style={[styles.heading, serif]}>Safety check</Text>
-            {(token.checks && token.checks.length ? token.checks : token.warnings.map((w) => ({ level: 'warn', text: w }))).map((c, k) => (
-              <View key={k} style={styles.check}>
-                <Feather name={c.level === 'warn' ? 'alert-triangle' : c.level === 'good' ? 'shield' : 'info'} size={16} color={c.level === 'warn' ? colors.warning : c.level === 'good' ? UP : colors.textSecondary} />
-                <Text style={styles.checkText}>{c.text}</Text>
-              </View>
-            ))}
-            <Text style={[styles.checkText, { marginTop: 8, opacity: 0.75 }]}>Checks catch many scams but not all. Prices can still fall sharply.</Text>
-          </View>
-        ) : null}
+        {token && token.warnings && !evm ? <SafetyCard colors={colors} checks={token.checks && token.checks.length ? token.checks : token.warnings.map((w) => ({ level: 'warn', text: w }))} note="Checks catch many scams but not all. Prices can still fall sharply." /> : null}
+        </PageIn>
       </ScrollView>
 
       {token && token.blocked ? (
@@ -298,10 +287,10 @@ export default function DexTokenScreen({ route, navigation }) {
         </View>
       ) : (
       <View style={styles.bar}>
-        <Pressable disabled={!loaded} onPress={() => trade('buy')} style={[styles.action, { backgroundColor: UP }, !loaded && { opacity: 0.45 }]}>
+        <Pressable disabled={!loaded} onPress={() => trade('buy')} style={({ pressed }) => [styles.action, { backgroundColor: UP, shadowColor: UP, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }, !loaded && { opacity: 0.45 }, pressed && { transform: [{ scale: 0.97 }] }]}>
           <Text style={styles.actionText}>Buy</Text>
         </Pressable>
-        <Pressable disabled={!loaded || !(holding > 0)} onPress={() => trade('sell')} style={[styles.action, { backgroundColor: DOWN }, (!loaded || !(holding > 0)) && { opacity: 0.35 }]}>
+        <Pressable disabled={!loaded || !(holding > 0)} onPress={() => trade('sell')} style={({ pressed }) => [styles.action, { backgroundColor: DOWN, shadowColor: DOWN, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }, (!loaded || !(holding > 0)) && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
           <Text style={styles.actionText}>Sell</Text>
         </Pressable>
       </View>
@@ -338,16 +327,16 @@ const getStyles = (colors) => StyleSheet.create({
   chartArea: { paddingHorizontal: 16, paddingTop: 12 },
   chartEmpty: { height: 210, alignItems: 'center', justifyContent: 'center' },
   frames: { flexDirection: 'row', marginTop: 8 },
-  frame: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  frameOn: { borderBottomColor: colors.violet },
+  frame: { flex: 1, alignItems: 'center', paddingVertical: 9, marginHorizontal: 3, borderRadius: 999, borderWidth: 1, borderColor: 'transparent' },
+  frameOn: { backgroundColor: 'rgba(124,58,237,0.22)', borderColor: 'rgba(125,211,252,0.55)' },
   frameText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
   credit: { color: colors.textSecondary, fontSize: 10, textAlign: 'right', marginTop: 6 },
   dim: { color: colors.textSecondary, fontSize: 12 },
-  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  holding: { marginHorizontal: 20, marginTop: 18, padding: 18, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: 'rgba(125,211,252,0.35)', shadowColor: '#7DD3FC', shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   holdingTop: { flexDirection: 'row', alignItems: 'center' },
   pnlRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   pnlValue: { fontSize: 16, fontWeight: '900', marginTop: 3 },
-  pnlButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.violet, paddingHorizontal: 14, height: 36, borderRadius: 4 },
+  pnlButton: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.violet, paddingHorizontal: 14, height: 36, borderRadius: 999 },
   pnlButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   pnlOverlay: { flex: 1, backgroundColor: 'rgba(8,4,20,0.7)', justifyContent: 'flex-end' },
   pnlSheet: { backgroundColor: colors.bg, borderTopLeftRadius: 18, borderTopRightRadius: 18, padding: 20, paddingBottom: 30 },
@@ -355,11 +344,11 @@ const getStyles = (colors) => StyleSheet.create({
   holdingValue: { color: colors.textPrimary, fontSize: 17 },
   section: { paddingHorizontal: 20, marginTop: 24 },
   heading: { color: colors.textPrimary, fontSize: 22, marginBottom: 6 },
-  stats: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  stat: { flexDirection: 'row', alignItems: 'baseline', paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6 },
+  stat: { width: '48%', flexGrow: 1, padding: 14, borderRadius: 18, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   statLabel: { color: colors.textSecondary, fontSize: 13 },
   leader: { flex: 1, marginHorizontal: 8, height: 1, borderBottomWidth: 1, borderStyle: 'dotted', borderBottomColor: colors.border },
-  statValue: { color: colors.textPrimary, fontSize: 18 },
+  statValue: { color: colors.textPrimary, fontSize: 19, marginTop: 6 },
   check: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 9 },
   checkText: { flex: 1, color: colors.textPrimary, fontSize: 13, lineHeight: 19 },
   quickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },

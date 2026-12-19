@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Glow } from '../PinParts';
 import { Coin, INK, GOLD, num, UP, DOWN } from './kit';
 import WalletIcon3D from './WalletIcon3D';
+import { CountUp, Drift, RowIn } from './live';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -70,7 +71,8 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         <Svg width={260} height={260} style={styles.rings} pointerEvents="none">
           {[50, 90, 130].map((r) => <Circle key={r} cx={260} cy={0} r={r} stroke={GOLD} strokeOpacity={0.16} strokeWidth={1} fill="none" />)}
         </Svg>
-        <Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} style={{ position: 'absolute', top: -110, left: -90 }} />
+        <Drift style={{ position: 'absolute', top: -110, left: -90 }}><Glow id="pfGlow" size={280} color="#A78BFA" opacity={0.32} /></Drift>
+        <Drift from={1} range={14} duration={8200} style={{ position: 'absolute', bottom: -140, right: -100 }}><Glow id="pfGlow2" size={260} color={win ? '#10B981' : '#F43F5E'} opacity={0.2} /></Drift>
         <View style={styles.heroHead}>
           <WalletIcon3D size={64} style={{ marginLeft: -6, marginRight: -4 }} />
           <View style={{ flex: 1 }}>
@@ -79,7 +81,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
           </View>
         </View>
         <Text style={styles.heroLabel}>Total value</Text>
-        <Text style={[styles.heroValue, serif]} numberOfLines={1} adjustsFontSizeToFit>{money(total != null ? total : sum)}</Text>
+        <CountUp value={total != null ? total : sum} format={money} style={[styles.heroValue, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
         {tracked.length ? (
           <View style={styles.pnlLine}>
             <View style={[styles.pnlPill, { backgroundColor: win ? 'rgba(52,211,153,0.16)' : 'rgba(251,113,133,0.16)' }]}>
@@ -142,13 +144,13 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
         </View>
       ) : null}
 
-      {list.map((t) => {
+      {list.map((t, idx) => {
         const share = sum > 0 ? ((t.valueUsd || 0) / sum) * 100 : 0;
         const has = t.pnlPct != null;
         const up = (t.pnlPct || 0) >= 0;
         const tone = up ? UP : DOWN;
         return (
-          <Pressable key={t.mint} onPress={() => { if (!t.quote) onOpen(t); }} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+          <RowIn key={t.mint} index={idx}><Pressable onPress={() => { if (!t.quote) onOpen(t); }} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}>
             <View style={styles.cardTop}>
               <Coin token={t} size={46} />
               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -165,7 +167,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
                 <Text style={styles.sub}>{share.toFixed(share < 10 ? 1 : 0)}% of portfolio</Text>
               </View>
             </View>
-            <View style={styles.track}><View style={[styles.fill, { width: Math.max(2, Math.min(100, share)) + '%' }]} /></View>
+            <View style={styles.track}><View style={[styles.fill, { width: Math.max(2, Math.min(100, share)) + '%', backgroundColor: has ? tone : colors.violet, shadowColor: has ? tone : colors.violet, shadowOpacity: 0.8, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }]} /></View>
             <View style={styles.cardBottom}>
               {has ? (
                 <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
@@ -176,7 +178,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
               ) : <Text style={styles.sub}>{t.quote ? 'In your wallet' : 'No buy record'}</Text>}
               {t.quote ? null : <View style={styles.more}><Text style={styles.moreText}>PnL card</Text><Feather name="chevron-right" size={15} color={colors.violet} /></View>}
             </View>
-          </Pressable>
+          </Pressable></RowIn>
         );
       })}
         </>
@@ -220,9 +222,9 @@ const getStyles = (colors) => StyleSheet.create({
   count: { color: colors.textSecondary, fontSize: 13, fontWeight: '700' },
   sorts: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 12 },
   sort: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
-  sortOn: { backgroundColor: colors.violet, borderColor: colors.violet },
+  sortOn: { backgroundColor: colors.violet, borderColor: colors.violet, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   sortText: { color: colors.textSecondary, fontSize: 12, fontWeight: '800' },
-  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
+  card: { marginHorizontal: 20, marginBottom: 12, padding: 16, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
   cardTop: { flexDirection: 'row', alignItems: 'center' },
   symbolRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   symbol: { color: colors.textPrimary, fontSize: 17, fontWeight: '900', flexShrink: 1 },

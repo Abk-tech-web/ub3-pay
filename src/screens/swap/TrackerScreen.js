@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import { Coin, INK, GOLD, UP, DOWN } from '../../components/dex/kit';
+import { RowIn, Drift, PulseDot } from '../../components/dex/live';
 import { getFollows, getAlerts, followAddress, unfollowWallet, followSettings, setShare, markRead, checkConnection, getConnection, trackerError } from '../../services/trackerService';
 import { ago } from '../../services/communityService';
 
@@ -110,7 +111,8 @@ export default function TrackerScreen({ navigation }) {
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={colors.violet} colors={[colors.violet]} onRefresh={() => { setRefreshing(true); load(); }} />}
       >
         <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-          <Glow id="trkGlow" size={300} color="#A78BFA" opacity={0.4} style={{ position: 'absolute', top: -120, right: -90 }} />
+          <Drift style={{ position: 'absolute', top: -120, right: -90 }}><Glow id="trkGlow" size={300} color="#A78BFA" opacity={0.4} /></Drift>
+          <Drift from={1} range={14} duration={8000} style={{ position: 'absolute', bottom: -150, left: -110 }}><Glow id="trkGlow2" size={260} color="#38BDF8" opacity={0.22} /></Drift>
           <Pressable onPress={() => navigation.goBack()} hitSlop={12} style={styles.back}><Feather name="arrow-left" size={20} color="#fff" /></Pressable>
           <Text style={[styles.title, serif]}>Wallet tracker</Text>
           <Text style={styles.heroSub}>Follow any Solana, Base or BNB Chain wallet and get an alert the moment it buys, sells, swaps, sends or receives.</Text>
@@ -139,7 +141,7 @@ export default function TrackerScreen({ navigation }) {
           ) : alerts.map((a, i) => {
             const k = KIND[a.type] || KIND.swap;
             return (
-              <Pressable key={a.sig + i} onPress={() => setDetail(a)} style={styles.alert}>
+              <RowIn key={a.sig + i} index={i}><Pressable onPress={() => setDetail(a)} style={[styles.alert, !a.read && { backgroundColor: 'rgba(124,58,237,0.09)', borderRadius: 16, paddingHorizontal: 8 }]}>
                 <View style={{ width: 46 }}>
                   {iconOf(a) ? <Coin token={{ symbol: a.symbol, icon: iconOf(a) }} size={44} /> : (
                     <View style={[styles.glyph, { backgroundColor: k.color + '26' }]}><Feather name={k.icon} size={20} color={k.color} /></View>
@@ -150,9 +152,9 @@ export default function TrackerScreen({ navigation }) {
                   <Text style={styles.alertText}>{a.text}</Text>
                   <Text style={styles.sub}>{k.label} · {ago(a.at)}</Text>
                 </View>
-                {!a.read ? <View style={styles.dot} /> : null}
+                {!a.read ? <PulseDot color={colors.violet} size={8} /> : null}
                 <Feather name="chevron-right" size={18} color={colors.textSecondary} style={{ marginLeft: 6 }} />
-              </Pressable>
+              </Pressable></RowIn>
             );
           })
         ) : null}
@@ -185,7 +187,7 @@ export default function TrackerScreen({ navigation }) {
 
             <View style={styles.card}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <View style={[styles.statusDot, { backgroundColor: conn ? (conn.live ? '#34D399' : '#F43F5E') : colors.textSecondary }]} />
+                {conn && conn.live ? <PulseDot color="#34D399" size={10} /> : <View style={[styles.statusDot, { backgroundColor: conn ? '#F43F5E' : colors.textSecondary }]} />}
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.walletName}>{conn ? (conn.live ? 'Live. Alerts are on' : 'Not connected') : 'Connection'}</Text>
                   <Text style={styles.sub}>{conn ? (conn.live ? conn.watching + (conn.watching === 1 ? ' wallet is' : ' wallets are') + ' being watched.' : (conn.error || 'Could not connect.')) : 'Tap Check to make sure alerts can reach you.'}</Text>
@@ -288,7 +290,7 @@ const getStyles = (colors) => StyleSheet.create({
   heroSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 20, marginTop: 8 },
   seg: { flexDirection: 'row', marginHorizontal: 20, marginTop: 20, backgroundColor: colors.bgCard, borderRadius: 22, padding: 4, borderWidth: 1, borderColor: colors.border },
   segItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 42, borderRadius: 18 },
-  segOn: { backgroundColor: colors.violet },
+  segOn: { backgroundColor: colors.violet, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 5 },
   segText: { color: colors.textSecondary, fontSize: 14, fontWeight: '800' },
   error: { color: DOWN, textAlign: 'center', marginTop: 14, paddingHorizontal: 30, lineHeight: 19 },
   alert: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
@@ -304,7 +306,7 @@ const getStyles = (colors) => StyleSheet.create({
   emptyIcon: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: colors.violet, backgroundColor: colors.bgCard, alignItems: 'center', justifyContent: 'center' },
   emptyTitle: { color: colors.textPrimary, fontSize: 22, marginTop: 16 },
   empty: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginTop: 10, paddingHorizontal: 30 },
-  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: colors.violet, marginTop: 20 },
+  cta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, paddingHorizontal: 26, borderRadius: 24, backgroundColor: colors.violet, marginTop: 20, shadowColor: colors.violet, shadowOpacity: 0.5, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
   ctaText: { color: '#fff', fontSize: 15, fontWeight: '800' },
   card: { marginHorizontal: 20, marginTop: 16, padding: 18, borderRadius: 24, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border },
   heading: { color: colors.textPrimary, fontSize: 20 },

@@ -12,6 +12,7 @@ import { quoteDex, executeDex, createLimit, formatPrice } from '../../services/d
 import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
+import { FlashPrice, Burst } from './live';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -365,7 +366,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   const cta = (enabled, onPress, text) => (
     <Pressable disabled={!enabled} onPress={onPress} style={({ pressed }) => [{ marginTop: 10, opacity: enabled ? 1 : 0.4, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-      <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
+      <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.button, enabled && { shadowColor: buying ? UP : DOWN, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }]}>
         <Text style={styles.buttonText}>{text}</Text>
       </LinearGradient>
     </Pressable>
@@ -412,7 +413,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   if (placed) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
-        <Pop><View style={styles.seal}><Feather name="clock" size={28} color={p.accent} /></View></Pop>
+        <Pop><Burst color={p.accent}><View style={styles.seal}><Feather name="clock" size={28} color={p.accent} /></View></Burst></Pop>
         <Text style={[styles.received, serif]}>Order placed</Text>
         <Text style={[styles.dim, { textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 }]}>
           {(buying ? 'We will buy ' + token.symbol + ' with ' + (placed.amount) + ' ' + paySym + ' when the price falls to ' : 'We will sell ' + (placed.amount === 'max' ? 'all your ' : placed.amount + ' ') + token.symbol + ' when the price reaches ') + formatPrice(placed.target) + '.'}
@@ -439,7 +440,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   } else if (receipt) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
-        <Pop><View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View></Pop>
+        <Pop><Burst color={p.accent}><View style={styles.seal}><Feather name="check" size={30} color={p.accent} /></View></Burst></Pop>
         <Text style={styles.dim}>{receipt.pending ? 'Submitted. You should receive about' : 'You received'}</Text>
         <Text style={[styles.received, serif]} numberOfLines={1} adjustsFontSizeToFit>{num(receipt.toAmount) + ' ' + receipt.toSymbol}</Text>
         {receipt.pending ? <Text style={[styles.dim, { textAlign: 'center', marginTop: 6, paddingHorizontal: 16 }]}>Confirming on the network. It shows in your Wallet in a few seconds, and you get a notification when it is done.</Text> : null}
@@ -572,7 +573,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
               <View style={styles.coinChip}>{buying ? tokenCoin : payCoin}<Text style={styles.coinText}>{getSym}</Text></View>
               <View style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}>
                 {loading ? <View style={{ alignItems: 'flex-end' }}><ActivityIndicator color={c.violet} /></View>
-                  : <Text style={[styles.amount, serif, { color: quote ? p.accent : p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{quote ? num(quote.toAmount) : '0'}</Text>}
+                  : <FlashPrice value={quote ? quote.toAmount : null} style={[styles.amount, serif, { color: quote ? p.accent : p.sub }]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }}>{quote ? num(quote.toAmount) : '0'}</FlashPrice>}
               </View>
             </View>
           </Card>
@@ -602,8 +603,9 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       <Modal visible={visible && !busyElsewhere} transparent animationType="slide" onRequestClose={onClose}>
         <View style={styles.overlay}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
-          <View style={styles.sheet}>
+          <View style={[styles.sheet, { borderColor: buying ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }]}>
             <View style={styles.grabber} />
+            <View style={{ alignSelf: 'center', width: 90, height: 3, borderRadius: 2, marginTop: -6, marginBottom: 10, backgroundColor: buying ? UP : DOWN, shadowColor: buying ? UP : DOWN, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 4 }} />
             <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
               {body}
             </ScrollView>
