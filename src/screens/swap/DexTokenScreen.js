@@ -12,6 +12,7 @@ import TradeSheet from '../../components/dex/TradeSheet';
 import Holders from '../../components/dex/Holders';
 import EvmHolders from '../../components/dex/EvmHolders';
 import PnlShare from '../../components/dex/PnlCard';
+import { TradeBar, OrderCard } from '../../components/dex/trade';
 import { Coin, INK, GOLD, num, pct, UP, DOWN } from '../../components/dex/kit';
 import { FlashPrice, LiveAge, Drift, PageIn, SafetyCard } from '../../components/dex/live';
 import { useAuth } from '../../context/AuthContext';
@@ -209,20 +210,7 @@ export default function DexTokenScreen({ route, navigation }) {
         {orders.length ? (
           <View style={styles.section}>
             <Text style={[styles.heading, serif]}>Limit orders</Text>
-            {orders.slice(0, 8).map((o) => {
-              const live = o.status === 'open' || o.status === 'executing';
-              const tone = o.status === 'filled' ? UP : live ? colors.violet : colors.textSecondary;
-              return (
-                <View key={o.id} style={styles.order}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.orderTitle}>{(o.side === 'buy' ? 'Buy at ' : 'Sell at ') + formatPrice(o.target)}</Text>
-                    <Text style={styles.dim}>{(o.side === 'buy' ? 'Spend ' + o.amount + ' ' + o.quoteSymbol : 'Sell ' + (o.amount === 'max' ? 'all' : o.amount) + ' ' + o.symbol) + (live ? '  \u00B7  expires ' + new Date(o.expiresAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' }) : '')}</Text>
-                  </View>
-                  <Text style={[styles.orderStatus, { color: tone }]}>{o.status === 'open' ? 'Waiting' : o.status === 'executing' ? 'Filling' : o.status.charAt(0).toUpperCase() + o.status.slice(1)}</Text>
-                  {o.status === 'open' ? <Pressable onPress={() => cancel(o.id)} hitSlop={8} style={styles.cancel}><Feather name="x" size={15} color={colors.textSecondary} /></Pressable> : null}
-                </View>
-              );
-            })}
+            {orders.slice(0, 8).map((o, i) => <OrderCard key={o.id} o={o} index={i} price={token && token.usdPrice} colors={colors} fmt={formatPrice} onCancel={cancel} />)}
           </View>
         ) : null}
 
@@ -286,14 +274,7 @@ export default function DexTokenScreen({ route, navigation }) {
           </View>
         </View>
       ) : (
-      <View style={styles.bar}>
-        <Pressable disabled={!loaded} onPress={() => trade('buy')} style={({ pressed }) => [styles.action, { backgroundColor: UP, shadowColor: UP, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }, !loaded && { opacity: 0.45 }, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <Text style={styles.actionText}>Buy</Text>
-        </Pressable>
-        <Pressable disabled={!loaded || !(holding > 0)} onPress={() => trade('sell')} style={({ pressed }) => [styles.action, { backgroundColor: DOWN, shadowColor: DOWN, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }, (!loaded || !(holding > 0)) && { opacity: 0.35 }, pressed && { transform: [{ scale: 0.97 }] }]}>
-          <Text style={styles.actionText}>Sell</Text>
-        </Pressable>
-      </View>
+      <TradeBar colors={colors} loaded={loaded} canSell={holding > 0} holding={holding} symbol={token && token.symbol} onBuy={() => trade('buy')} onSell={() => trade('sell')} />
       )}
 
       <Modal visible={pnlOpen} transparent animationType="slide" onRequestClose={() => setPnlOpen(false)}>

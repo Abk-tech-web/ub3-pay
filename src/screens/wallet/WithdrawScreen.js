@@ -53,7 +53,8 @@ export default function WithdrawScreen({ navigation }) {
   useFocusEffect(useCallback(() => { loadSaved(); }, [loadSaved]));
   const itemKey = (x) => (x.kind === 'ub3' ? 'ub3:' + String(x.ub3Id).toLowerCase() : 'bank:' + x.bankCode + ':' + x.accountNumber);
   const favKeys = new Set(favs.map(itemKey));
-  const savedItems = favs.map((f) => ({ ...f, fav: true })).concat(recents.filter((r) => !favKeys.has(itemKey(r))).slice(0, 6));
+  const isUb3 = (x) => x.kind === 'ub3';
+  const savedItems = favs.filter(isUb3).map((f) => ({ ...f, fav: true })).concat(recents.filter(isUb3).filter((r) => !favKeys.has(itemKey(r))).slice(0, 6));
   const openItem = (x) => {
     if (x.kind === 'ub3') {
       navigation.navigate('NairaUb3Transfer', { toUb3Id: x.ub3Id });
@@ -123,7 +124,7 @@ export default function WithdrawScreen({ navigation }) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.optTitle}>Withdraw to bank account</Text>
-                <Text style={styles.optSub}>Choose a bank and account number</Text>
+                <Text style={styles.optSub}>Choose a bank, or tap a recent account</Text>
               </View>
               <Feather name="chevron-right" size={22} color={colors.textSecondary} />
             </Pressable>
@@ -176,8 +177,8 @@ export default function WithdrawScreen({ navigation }) {
 
                     {savedItems.length > 0 ? (
             <Reveal index={2} style={styles.card}>
-              <Text style={styles.savedTitle}>Saved and recent</Text>
-              <Text style={styles.savedHint}>Tap a person to send again. Tap the star to save or remove a favourite.</Text>
+              <Text style={styles.savedTitle}>Recent UB3 IDs</Text>
+              <Text style={styles.savedHint}>Tap a person to send again. Tap the star to save or remove a favourite. Bank accounts are under Withdraw to bank account.</Text>
               {savedItems.map((x) => (
                 <Pressable
                   key={(x.fav ? 'f' : 'r') + (x.id || itemKey(x))}

@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { fetchNigerianBanks } from '../../data/nigerianBanksApi';
 import { apiGet } from '../../services/api';
+import BankRecents from '../../components/bank/BankRecents';
 
 const SHADOW = '#2a1260';
 
@@ -211,6 +212,8 @@ export default function BankAccountScreen({ navigation }) {
               </View>
             ) : null}
           </Reveal>
+
+          <BankRecents navigation={navigation} />
 
           <Reveal index={1} style={styles.note}>
             <Ionicons name="shield-checkmark" size={16} color={colors.violet} />

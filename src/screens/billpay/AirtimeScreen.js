@@ -9,6 +9,7 @@ import { isPositiveAmount } from '../../utils/validators';
 import { formatNgn } from '../../utils/formatters';
 import NetworkIcon from '../../components/NetworkIcon';
 import { detectNetwork } from '../../utils/networkDetect';
+import RecentNumbers, { useRecentNumbers } from '../../components/airtime/RecentNumbers';
 
 import NetworkSelectorModal from '../../components/NetworkSelectorModal';
 
@@ -43,6 +44,8 @@ export default function AirtimeScreen({ navigation }) {
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   const [modalVisible, setModalVisible] = useState(false);
+  const recent = useRecentNumbers();
+  const [dropOpen, setDropOpen] = useState(false);
 
   const selectedNetwork = NETWORKS.find((n) => n.id === network);
   const onPhone = (v) => {
@@ -57,6 +60,7 @@ export default function AirtimeScreen({ navigation }) {
     setError('');
     if (phone.length < 10) return setError('Enter a valid phone number.');
     if (!isPositiveAmount(amount)) return setError('Enter an amount.');
+    recent.add(phone, network);
     navigation.navigate('ConfirmPurchase', {
       kind: 'airtime',
       network,
@@ -93,8 +97,26 @@ export default function AirtimeScreen({ navigation }) {
             keyboardType="phone-pad"
             value={phone}
             onChangeText={onPhone}
+            onFocus={() => setDropOpen(true)}
+            onBlur={() => setTimeout(() => setDropOpen(false), 200)}
           />
+          {recent.items.length ? (
+            <Pressable onPress={() => setDropOpen((o) => !o)} hitSlop={10} style={{ paddingLeft: 8 }}>
+              <Ionicons name={dropOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
         </Reveal>
+
+        <RecentNumbers
+          open={dropOpen}
+          items={recent.items}
+          query={phone}
+          networks={NETWORKS}
+          onPick={(it) => { setPhone(it.phone); if (it.network) setNetwork(it.network); setDropOpen(false); }}
+          onRemove={(it) => recent.remove(it.phone)}
+          onClear={() => { recent.clear(); setDropOpen(false); }}
+          onMe={(it) => recent.toggleMe(it.phone)}
+        />
 
         <Reveal index={1} style={styles.card}>
           <View style={styles.cardHead}>

@@ -13,6 +13,7 @@ import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
 import { FlashPrice, Burst } from './live';
+import { Shimmer, SegTabs, SheetGlow, DistanceMeter, Ticket } from './trade';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -77,7 +78,7 @@ function Card({ p, active, children, style }) {
   useEffect(() => { Animated.timing(a, { toValue: active ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [active]);
   const borderColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyEdge, '#7DD3FC'] });
   const backgroundColor = a.interpolate({ inputRange: [0, 1], outputRange: [p.keyFill, 'rgba(125,211,252,0.08)'] });
-  return <Animated.View style={[{ borderWidth: 1, borderRadius: 24, padding: 16, marginTop: 10 }, { borderColor, backgroundColor }, style]}>{children}</Animated.View>;
+  return <Animated.View style={[{ borderWidth: 1, borderRadius: 24, padding: 16, marginTop: 10 }, { borderColor, backgroundColor, shadowColor: '#7DD3FC', shadowOffset: { width: 0, height: 0 }, shadowRadius: 14, shadowOpacity: a.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] }) }, style]}>{children}</Animated.View>;
 }
 
 // Blinking cursor shown on the field that is being typed into.
@@ -367,6 +368,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const cta = (enabled, onPress, text) => (
     <Pressable disabled={!enabled} onPress={onPress} style={({ pressed }) => [{ marginTop: 10, opacity: enabled ? 1 : 0.4, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
       <LinearGradient colors={buying ? [UP, '#047857'] : [DOWN, '#BE123C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.button, enabled && { shadowColor: buying ? UP : DOWN, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 }]}>
+        {enabled ? <Shimmer radius={22} /> : null}
         <Text style={styles.buttonText}>{text}</Text>
       </LinearGradient>
     </Pressable>
@@ -382,13 +384,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         </View>
         <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Feather name="x" size={18} color={p.sub} /></Pressable>
       </View>
-      <View style={styles.tabs}>
-        {[['market', 'Market'], ['limit', 'Limit order']].filter(([k]) => k === 'market' || !ownWallet).map(([k, l]) => (
-          <Pressable key={k} onPress={() => { setMode(k); setError(''); }} style={[styles.tab, mode === k && styles.tabOn]}>
-            <Text style={[styles.tabText, mode === k && { color: p.text }]}>{l}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <SegTabs items={[['market', 'Market'], ['limit', 'Limit order']].filter(([k]) => k === 'market' || !ownWallet)} value={mode} onChange={(k) => { setMode(k); setError(''); }} p={p} accent={buying ? UP : DOWN} />
     </View>
   );
 
@@ -411,23 +407,22 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   let body;
   if (placed) {
+    const sd = buying ? UP : DOWN;
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
-        <Pop><Burst color={p.accent}><View style={styles.seal}><Feather name="clock" size={28} color={p.accent} /></View></Burst></Pop>
+        <Pop><Burst color={sd}><View style={[styles.seal, { borderColor: sd, shadowColor: sd, shadowOpacity: 0.7, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 8 }]}><Feather name="clock" size={28} color={sd} /></View></Burst></Pop>
         <Text style={[styles.received, serif]}>Order placed</Text>
-        <Text style={[styles.dim, { textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 }]}>
-          {(buying ? 'We will buy ' + token.symbol + ' with ' + (placed.amount) + ' ' + paySym + ' when the price falls to ' : 'We will sell ' + (placed.amount === 'max' ? 'all your ' : placed.amount + ' ') + token.symbol + ' when the price reaches ') + formatPrice(placed.target) + '.'}
-        </Text>
-        <View style={[styles.slip, { alignSelf: 'stretch', minHeight: 0, marginTop: 18 }]}>
-          {line('Trigger price', formatPrice(placed.target))}
-          {line('Current price', formatPrice(placed.refPrice))}
-          {line('Valid for', days + (days === 1 ? ' day' : ' days'))}
-        </View>
-        <Text style={[styles.dim, { textAlign: 'center', marginTop: 10 }]}>You can cancel it any time from the token page.</Text>
-        <Pressable onPress={onClose} style={[styles.button, { alignSelf: 'stretch', backgroundColor: c.violet, marginTop: 16 }]}><Text style={styles.buttonText}>Done</Text></Pressable>
+        <Text style={[styles.dim, { textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 }]}>We are watching the price for you. Nothing is spent until it is reached.</Text>
+        <Ticket buying={buying} token={token} paySym={paySym} placed={placed} days={days} p={p} fmt={formatPrice} />
+        <Text style={[styles.dim, { textAlign: 'center', marginTop: 12 }]}>You can cancel it any time from the token page.</Text>
+        <Pressable onPress={onClose} style={{ alignSelf: 'stretch', marginTop: 14 }}>
+          <LinearGradient colors={[c.violet, '#5B21B6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.button}>
+            <Shimmer radius={22} />
+            <Text style={styles.buttonText}>Done</Text>
+          </LinearGradient>
+        </Pressable>
       </View>
     );
-  } else if (receipt && receipt.pnl) {
     body = (
       <View style={{ paddingTop: 4 }}>
         <Text style={[styles.warnTitle, serif, { textAlign: 'center' }]}>{'Sold ' + num(receipt.fromAmount) + ' ' + receipt.fromSymbol.replace('*', '')}</Text>
@@ -496,6 +491,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
               </View>
             </Pressable>
             {moves(buying ? BUY_DROPS : SELL_RISES, aim)}
+            <DistanceMeter pct={dropPct} buying={buying} p={p} />
             {field === 'pct' ? (
               <View style={styles.customRow}>
                 <Text style={styles.dim}>{buying ? 'Price falls by' : 'Price rises by'}</Text>
@@ -605,7 +601,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View style={[styles.sheet, { borderColor: buying ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }]}>
             <View style={styles.grabber} />
-            <View style={{ alignSelf: 'center', width: 90, height: 3, borderRadius: 2, marginTop: -6, marginBottom: 10, backgroundColor: buying ? UP : DOWN, shadowColor: buying ? UP : DOWN, shadowOpacity: 0.9, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 4 }} />
+            <SheetGlow color={buying ? UP : DOWN} />
             <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
               {body}
             </ScrollView>
