@@ -11,6 +11,7 @@ const ERR = {
   below_minimum: 'Not enough to claim yet.',
   already_requested: 'You already have a claim waiting to be paid.',
   not_a_partner: 'This account is not a partner.',
+  admin_only: 'UB3 sends this reward to you. Nothing to do.',
 };
 
 export default function PartnerRewards() {
@@ -44,11 +45,11 @@ export default function PartnerRewards() {
   const st = makeStyles(colors);
   const Box = ({ k, v, c }) => (<View style={st.box}><Text style={st.k}>{k}</Text><Text style={[st.v, c ? { color: c } : null]} numberOfLines={1} adjustsFontSizeToFit>{v}</Text></View>);
   const Claim = ({ sec, which }) => {
-    const ok = sec.availableUsd >= sec.minClaimUsd;
+    const ok = which !== 'weekly' && sec.availableUsd >= sec.minClaimUsd;
     return (
       <Pressable disabled={!ok} onPress={() => { setMsg(''); setKind(which); }} style={[st.btn, !ok && { opacity: 0.45 }]}>
         <Feather name="download" size={16} color="#fff" />
-        <Text style={st.btnText}>{ok ? 'Claim ' + usd(sec.availableUsd) : 'Claim (min ' + usd(sec.minClaimUsd) + ')'}</Text>
+        <Text style={st.btnText}>{which === 'weekly' ? 'UB3 pays this to your wallet' : ok ? 'Claim ' + usd(sec.availableUsd) : 'Claim (min ' + usd(sec.minClaimUsd) + ')'}</Text>
       </Pressable>
     );
   };
@@ -71,7 +72,7 @@ export default function PartnerRewards() {
       ) : null}
       <View style={st.card}>
         <Text style={st.title}>My fee rewards</Text>
-        <Text style={st.sub}>Get {w.percent}% of the Dex trading fees you pay back, paid out every Sunday. You can also claim it yourself.</Text>
+        <Text style={st.sub}>Get {w.percent}% of the Dex trading fees you pay back, paid out by UB3 to your Solana wallet in USDC. You will get a notification when it is sent.</Text>
         <View style={st.row}><Box k="This week" v={usd(w.thisWeekUsd)} /><Box k="Total earned" v={usd(w.earnedUsd)} /></View>
         <View style={st.row}><Box k="Ready to claim" v={usd(w.availableUsd)} c="#16a34a" /><Box k="Paid to you" v={usd(w.paidUsd)} /></View>
         {w.pendingUsd > 0 ? <Text style={st.sub}>{usd(w.pendingUsd)} is waiting to be paid.</Text> : null}

@@ -458,7 +458,7 @@ function PartnersTab({ d, reload }) {
         <Text style={{ color: C.dim, fontSize: 12, marginTop: 10 }}>Step 1 turns everyone owed into claims (they appear in Claims waiting above). Step 2 pays the next 20 of those claims. Press it again for the next 20.</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           <TouchableOpacity style={btn(C.violet)} onPress={() => run('wr', '/admin-api/weekly/run', {}, (r) => 'Created ' + r.created + ' claims, ' + usd(r.totalUsd) + ' in total.')}><Text style={bt}>{arm === 'wr' ? 'Confirm' : '1. Create claims for all'}</Text></TouchableOpacity>
-          <TouchableOpacity style={btn(C.green)} onPress={() => run('wp', '/admin-api/weekly/pay-all', {}, (r) => 'Paid ' + r.paid + ', failed ' + r.failed + ', still waiting ' + r.left + '.')}><Text style={bt}>{arm === 'wp' ? 'Confirm pay next 20' : '2. Pay next 20 claims (' + int(w.waiting) + ' waiting)'}</Text></TouchableOpacity>
+          <TouchableOpacity style={btn(C.green)} onPress={() => run('wp', '/admin-api/weekly/pay-all', {}, (r) => 'Paid ' + r.paid + ', failed ' + r.failed + ', still waiting ' + r.left + '.' + (r.firstError ? ' First error: ' + r.firstError : ''))}><Text style={bt}>{arm === 'wp' ? 'Confirm pay next 20' : '2. Pay next 20 claims (' + int(w.waiting) + ' waiting)'}</Text></TouchableOpacity>
         </View>
       </Card>
     </View>

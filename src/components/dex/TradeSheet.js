@@ -51,8 +51,13 @@ const MESSAGES = {
   too_many_orders: 'You already have 10 open orders. Cancel one first.',
   price_too_close: 'Pick a price that is different from the current price.',
   order_busy: 'This order is being filled right now.',
+  swap_failed: 'The network was busy and could not take this trade. Nothing was spent. Tap again to retry.',
+  swap_in_progress: 'Your last trade is still going through. Wait a moment.',
+  no_quote: 'Get a fresh price first, then confirm.',
+  quote_not_found: 'That price is gone. Get a fresh one and confirm again.',
+  quote_used: 'That price was already used. Get a fresh one.',
 };
-const message = (c, gas, minUsd) => (c === 'below_minimum' && minUsd ? 'The smallest trade here is $' + minUsd + '.' : gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || 'The trade did not go through. Please try again.');
+const message = (c, gas, minUsd) => (c === 'below_minimum' && minUsd ? 'The smallest trade here is $' + minUsd + '.' : gas && c === 'insufficient_balance' ? 'Not enough balance for this trade.' : gas && c === 'insufficient_gas' ? 'Add a little ' + gas + ' to your wallet to pay the network cost.' : MESSAGES[c] || MESSAGES[String(c).split(':')[0]] || 'The trade did not go through. Please try again.');
 const trim = (n, dp = 6) => String(Number(n.toFixed(dp)));
 
 // Thin bar that drains while the quote is valid.
@@ -536,7 +541,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   } else {
     const getSym = buying ? token.symbol : paySym;
     const usdIn = quote ? '≈ $' + quote.usdValue.toFixed(2) : usdAmt ? '≈ $' + usdAmt : '';
-    const usdOut = quote ? '≈ $' + (quote.usdValue * (1 - quote.impactPct / 100)).toFixed(2) : '';
+    const usdOut = quote ? '≈ $' + (quote.usdOut != null ? Number(quote.usdOut) : quote.usdValue * (1 - quote.impactPct / 100)).toFixed(2) : '';
     const shownAmount = usdAmt ? (quote ? num(quote.fromAmount) : '...') : amount || '0';
     body = (
       <View>
@@ -578,6 +583,10 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             {quote ? (
               <Rise k={quote.quoteId}>
                 {line('Rate', '1 ' + quote.fromSymbol + ' ≈ ' + num(quote.toAmount / quote.fromAmount, 8) + ' ' + quote.toSymbol)}
+                {quote.feeLabel ? line('UB3 fee', quote.feeLabel) : null}
+                {quote.routeFeeBps > 0 ? line('Route fee', (quote.routeFeeBps / 100).toFixed(2) + '%') : null}
+                {quote.impactPct != null ? line('Price impact', quote.impactPct.toFixed(2) + '%') : null}
+                {quote.minReceived != null ? line('You get at least', num(quote.minReceived) + ' ' + quote.toSymbol) : null}
                 <QuoteTimer expiresAt={quote.expiresAt} color={GOLD} track={p.keyEdge} />
               </Rise>
             ) : (
