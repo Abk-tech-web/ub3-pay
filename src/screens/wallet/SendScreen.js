@@ -87,7 +87,7 @@ export default function SendScreen({ route, navigation }) {
   const feeBasisUsd = amountUsd !== null
     ? amountUsd
     : (available !== null && usdRate ? available * usdRate : null);
-  const isUb3Id = chainId === 'solana' && symbol === 'SOL' && /^[a-z0-9_]{3,20}$/.test(address.trim().replace(/^@/, '').toLowerCase());
+  const isUb3Id = /^[a-z0-9_]{3,20}$/.test(address.trim().replace(/^@/, '').toLowerCase());
   const serviceFee = isUb3Id ? 0 : (usdRate && feeBasisUsd !== null) ? tierFeeUsd(feeBasisUsd) / usdRate : 0;
   const needed = Number(amount) + serviceFee + (FEE_RESERVE[symbol] || 0);
   const insufficient = available !== null && amount !== '' && needed > available + 1e-6;
@@ -104,7 +104,7 @@ export default function SendScreen({ route, navigation }) {
     setError('');
     const idValue = address.trim().replace(/^@/, '').toLowerCase();
     if (/^[a-z0-9_]{3,20}$/.test(idValue)) {
-      if (chainId !== 'solana' || symbol !== 'SOL') return setError('UB3 ID transfers are available for SOL for now.');
+      if (chainId === 'solana' && (symbol === 'USDC' || symbol === 'USDT')) return setError('UB3 ID transfers for USDC and USDT are coming soon.');
       if (!isPositiveAmount(amount)) return setError('Enter an amount greater than 0.');
       if (insufficient) return setError(insufficientMsg);
       try {
@@ -264,7 +264,7 @@ export default function SendScreen({ route, navigation }) {
                 style={styles.recipInput}
                 value={address}
                 onChangeText={(t) => { setAddress(t); setError(''); setUb3Recipient(null); }}
-                placeholder={symbol === 'SOL' ? 'SOL address or UB3 ID' : symbol + ' address'}
+                placeholder={symbol + ' address or UB3 ID'}
                 placeholderTextColor={colors.textSecondary}
                 autoCapitalize="none"
                 autoCorrect={false}
