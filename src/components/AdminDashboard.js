@@ -465,7 +465,93 @@ function PartnersTab({ d, reload }) {
   );
 }
 
-const TABS = [['overview', 'Overview'], ['dex', 'Dex'], ['users', 'Users'], ['security', 'Security'], ['partners', 'Partners']];
+const GKIND = { deposit_name_mismatch: 'Deposit from a different name', pass_through: 'Money in and straight out', cluster_bvn: 'Same BVN on several accounts', cluster_bank: 'Same bank account on several accounts', cluster_phone: 'Same phone on several accounts', cluster_device: 'Same device on several accounts', cluster_wallet: 'Same wallet on several accounts', collector: 'Collecting from many people' };
+
+function GuardTab({ d, reload }) {
+  const [arm, setArm] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const st = d.settings || {};
+  const items = d.items || [];
+  const mism = d.mismatches || [];
+  const people = d.people || {};
+  const who = (u) => { const p = people[u]; return p ? ((p.name || p.email || String(u).slice(0, 8)) + (p.name && p.email ? ' - ' + p.email : '')) : String(u).slice(0, 10); };
+  const run = async (key, path, body, ok) => {
+    if (busy) return;
+    if (arm !== key) { setArm(key); setNote('Tap again to confirm.'); return; }
+    setArm(''); setBusy(true); setNote('Working...');
+    try { await apiPost(path, body); setNote(ok); reload(); } catch (e) { setNote('Failed (' + String((e && (e.code || e.message)) || 'no reply') + '). Pull down to refresh.'); }
+    setBusy(false);
+  };
+  const detail = (it) => {
+    if (it.kind === 'deposit_name_mismatch') return ngn(it.grossNgn) + ' from "' + (it.senderName || '?') + '". Account name: ' + (it.bvnName || '?');
+    if (it.kind === 'pass_through') return 'Received ' + ngn(it.inNgn) + ', tried to take out ' + ngn(it.outNgn);
+    if (it.kind === 'collector') return int(it.senders) + ' different people sent money to this account';
+    return int(it.count) + ' accounts: ' + (it.uids || []).slice(0, 4).map(who).join(', ');
+  };
+  const owner = (it) => (it.uid ? who(it.uid) : (it.kind === 'collector' && it.uids ? who(it.uids[0]) : ''));
+  const btn = (bg) => ({ backgroundColor: bg, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center', marginTop: 8, marginRight: 8 });
+  const bt = { color: '#fff', fontWeight: '800', fontSize: 13 };
+  const held = items.filter((x) => x.kind === 'deposit_name_mismatch' && x.mode === 'hold').length;
+  const chips = (label, field, opts) => (
+    <View style={{ marginBottom: 12 }}>
+      <Text style={{ color: C.text, fontWeight: '800', marginBottom: 8 }}>{label}</Text>
+      <View style={{ flexDirection: 'row' }}>
+        {opts.map(([k, l]) => (
+          <TouchableOpacity key={k} onPress={() => (st[field] === k ? null : run('s' + field + k, '/guard/settings', { [field]: k }, 'Saved.'))} style={[s.chip, st[field] === k && s.chipOn, arm === 's' + field + k && { borderColor: C.red }]}>
+            <Text style={[s.chipText, st[field] === k && { color: '#fff' }]}>{arm === 's' + field + k ? 'Confirm' : l}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+  const statusOf = (m) => (m.status === 'open' ? (m.mode === 'hold' ? 'Held, waiting for you' : 'Credited, flagged') : (m.resolution === 'approve' ? 'Approved and credited' : m.resolution === 'reject' ? 'Rejected, refund the sender' : 'Reviewed'));
+  return (
+    <View>
+      <View style={{ flexDirection: 'row' }}>
+        <Tile label="Needs a decision" value={items.length} color={C.amber} index={0} />
+        <Tile label="Deposits held" value={held} color={C.red} index={1} />
+      </View>
+      {note ? <Text style={{ color: C.amber, marginVertical: 8, fontWeight: '700' }}>{note}</Text> : null}
+
+      <Card title="Safety settings" index={2}>
+        {chips('Deposit from a different name', 'nameMode', [['off', 'Off'], ['flag', 'Flag only'], ['hold', 'Hold for me']])}
+        {chips('Money in then straight out', 'passMode', [['off', 'Off'], ['flag', 'Flag only'], ['block', 'Block']])}
+        <Text style={s.empty}>Hold = the deposit waits until you approve it. Block = the withdrawal is refused for {st.windowMin || 60} minutes when {st.pct || 90}% or more of a deposit of {ngn(st.minNgn || 20000)} or more is taken out.</Text>
+      </Card>
+
+      <Card title={'Needs your decision (' + items.length + ')'} index={3}>
+        {items.length === 0 ? <Text style={[s.empty, { color: C.green }]}>All clear.</Text> : null}
+        {items.map((it) => (
+          <View key={it.id} style={{ borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 10 }}>
+            <Text style={{ color: C.text, fontWeight: '800' }}>{GKIND[it.kind] || it.kind}</Text>
+            {owner(it) ? <Text style={{ color: C.violet2, fontSize: 12.5, marginTop: 2 }}>{owner(it)}</Text> : null}
+            <Text style={{ color: C.dim, fontSize: 12.5, marginTop: 2 }}>{detail(it)}</Text>
+            <Text style={{ color: C.dim, fontSize: 11.5, marginTop: 2 }}>{when(it.createdAt)}{it.kind === 'deposit_name_mismatch' ? (it.mode === 'hold' ? ' - held' : ' - already credited') : ''}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {it.kind === 'deposit_name_mismatch' && it.mode === 'hold' ? (
+                <TouchableOpacity style={btn(arm === 'a' + it.id ? C.red : C.green)} onPress={() => run('a' + it.id, '/guard/queue/' + it.id + '/resolve', { action: 'approve' }, 'Approved and credited.')}><Text style={bt}>{arm === 'a' + it.id ? 'Confirm credit' : 'Approve and credit'}</Text></TouchableOpacity>
+              ) : null}
+              {it.kind === 'deposit_name_mismatch' && it.mode === 'hold' ? (
+                <TouchableOpacity style={btn(C.card2)} onPress={() => run('r' + it.id, '/guard/queue/' + it.id + '/resolve', { action: 'reject' }, 'Rejected. Refund the sender from the Payscribe dashboard.')}><Text style={bt}>{arm === 'r' + it.id ? 'Confirm reject' : 'Reject'}</Text></TouchableOpacity>
+              ) : null}
+              <TouchableOpacity style={btn(C.card2)} onPress={() => run('d' + it.id, '/guard/queue/' + it.id + '/resolve', { action: 'dismiss' }, 'Marked as reviewed.')}><Text style={bt}>{arm === 'd' + it.id ? 'Confirm' : 'Mark reviewed'}</Text></TouchableOpacity>
+            </View>
+          </View>
+        ))}
+      </Card>
+
+      <Card title={'Deposits from a different name (' + mism.length + ')'} index={4}>
+        {mism.length === 0 ? <Empty t="None yet." /> : null}
+        {mism.map((m) => (
+          <Row key={m.id} title={ngn(m.grossNgn) + ' from ' + (m.senderName || '?')} sub={'Account: ' + (m.bvnName || '?') + (m.uid ? ' - ' + who(m.uid) : '') + '\n' + statusOf(m) + ' - ' + when(m.createdAt)} dot={m.status === 'open' ? (m.mode === 'hold' ? C.red : C.amber) : C.green} />
+        ))}
+      </Card>
+    </View>
+  );
+}
+
+const TABS = [['overview', 'Overview'], ['dex', 'Dex'], ['users', 'Users'], ['security', 'Security'], ['partners', 'Partners'], ['guard', 'Safety']];
 
 function AdminDashboard({ visible, onClose }) {
   const [tab, setTab] = useState('overview');
@@ -484,7 +570,7 @@ function AdminDashboard({ visible, onClose }) {
     if (!silent) setLoading(true);
     setErr('');
     try {
-      const path = tab === 'overview' ? '/admin-api/overview?days=' + ovDays + (silent ? '' : '&fresh=1') : tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : tab === 'partners' ? '/admin-api/partners' : '/admin-api/security?days=7';
+      const path = tab === 'overview' ? '/admin-api/overview?days=' + ovDays + (silent ? '' : '&fresh=1') : tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : tab === 'guard' ? '/guard/overview' : tab === 'partners' ? '/admin-api/partners' : '/admin-api/security?days=7';
       const r = await apiGet(path);
       ver.current += 1;
       setData((p) => ({ ...p, [tab + (tab === 'dex' ? days : tab === 'overview' ? ovDays : '')]: r }));
@@ -494,7 +580,7 @@ function AdminDashboard({ visible, onClose }) {
   }, [tab, days, ovDays]);
 
   useEffect(() => { if (visible) load(false); }, [visible, load]);
-  useEffect(() => { if (!visible) return undefined; const t = setInterval(() => load(true), 30000); return () => clearInterval(t); }, [visible, load]);
+  useEffect(() => { if (!visible || tab === 'guard') return undefined; const t = setInterval(() => load(true), 30000); return () => clearInterval(t); }, [visible, load]);
   useEffect(() => { Animated.spring(slide, { toValue: TABS.findIndex((x) => x[0] === tab), friction: 8, tension: 90, useNativeDriver: true }).start(); }, [tab, slide]);
 
   const key = tab + (tab === 'dex' ? days : tab === 'overview' ? ovDays : '');
@@ -530,6 +616,7 @@ function AdminDashboard({ visible, onClose }) {
           {d && tab === 'users' ? <UsersTab key="u" u={d} /> : null}
           {d && tab === 'security' ? <SecurityTab key="s" d={d} reload={() => load(false)} /> : null}
           {d && tab === 'partners' ? <PartnersTab key="p" d={d} reload={() => load(false)} /> : null}
+          {d && tab === 'guard' ? <GuardTab key="g" d={d} reload={() => load(false)} /> : null}
         </ScrollView>
       </View>
     </Modal>
