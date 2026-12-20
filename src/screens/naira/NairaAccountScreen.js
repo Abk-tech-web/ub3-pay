@@ -103,6 +103,14 @@ export default function NairaAccountScreen({ navigation }) {
                 </LinearGradient>
               </Reveal>
 
+              <Reveal index={1} style={styles.warnCard}>
+                <View style={styles.warnIcon}><Feather name="alert-triangle" size={18} color="#f59e0b" /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.warnTitle}>Deposit from your own name only</Text>
+                  <Text style={styles.warnText}>Only send money from a bank account in your own name ({account.accountName}). Transfers from other people's accounts may be held for review or returned to the sender.</Text>
+                </View>
+              </Reveal>
+
               <Reveal index={1} style={styles.card}>
                 <View style={styles.detailRow}>
                   <View style={styles.detailIcon}><Feather name="home" size={17} color={colors.violet} /></View>
@@ -244,6 +252,13 @@ const getStyles = (colors) => StyleSheet.create({
     shadowColor: colors.violet, shadowOpacity: 0.4, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 7,
   },
   verifyBtnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  warnCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: 'rgba(245,158,11,0.12)', borderRadius: 22, padding: 14, marginTop: 16,
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.4)',
+  },
+  warnIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: 'rgba(245,158,11,0.18)', alignItems: 'center', justifyContent: 'center' },
+  warnTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '800' },
+  warnText: { color: colors.textSecondary, fontSize: 12.5, lineHeight: 18, marginTop: 3 },
   historyCard: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: colors.bgCard, borderRadius: 22, padding: 14, marginTop: 16,
     shadowColor: SHADOW, shadowOpacity: 0.16, shadowRadius: 14, shadowOffset: { width: 0, height: 7 }, elevation: 5,

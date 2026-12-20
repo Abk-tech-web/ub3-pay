@@ -1,6 +1,6 @@
 import AdminEntry from '../../components/AdminDashboard';
 import React, { useRef, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Easing, Modal, Alert, Image } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, Easing, Modal, Alert, Image, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -45,6 +45,14 @@ const SECTIONS = [
     ],
   },
 ];
+
+const LEGAL = {
+  title: 'Legal',
+  rows: [
+    { key: 'Privacy', url: 'https://ub3.org/privacy', label: 'Privacy policy', sub: 'How we protect your data', icon: 'lock', color: '#10b981' },
+    { key: 'Terms', url: 'https://ub3.org/terms', label: 'Terms of use', sub: 'The rules for using UB3 Pay', icon: 'file-text', color: '#3b82f6' },
+  ],
+};
 
 const prettyId = (id) => (/^[0-9]{8}$/.test(id || '') ? id.slice(0, 4) + ' ' + id.slice(4) : id ? '@' + id : '...');
 
@@ -183,7 +191,7 @@ export default function ProfileScreen({ navigation }) {
             </View>
           </Reveal>
 
-          {SECTIONS.concat([HELP]).map((sec) => {
+          {SECTIONS.concat([HELP, LEGAL]).map((sec) => {
             const idx = rowIndex++;
             return (
               <Reveal key={sec.title} index={idx}>
@@ -197,7 +205,7 @@ export default function ProfileScreen({ navigation }) {
                       <View key={r.key + (r.params ? '-r' : '')}>
                         <Pressable
                           style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
-                          onPress={() => navigation.navigate(r.key, r.params)}
+                          onPress={() => (r.url ? Linking.openURL(r.url).catch(() => {}) : navigation.navigate(r.key, r.params))}
                           android_ripple={{ color: 'rgba(124,58,237,0.12)' }}
                         >
                           <View style={[styles.iconTile, { backgroundColor: r.color + '22' }]}>
