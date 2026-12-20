@@ -31,7 +31,7 @@ function AdminInbox({ navigation, colors, styles, onUnread }) {
 
   useFocusEffect(useCallback(() => {
     load();
-    const t = setInterval(load, 6000);
+    const t = setInterval(() => { if (!(typeof document !== 'undefined' && document.hidden)) load(); }, 15000);
     return () => clearInterval(t);
   }, [load]));
 

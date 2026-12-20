@@ -65,7 +65,7 @@ export default function TrackerScreen({ navigation }) {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 20000);
+    const t = setInterval(() => { if (!(typeof document !== 'undefined' && document.hidden)) load(); }, 45000);
     return () => clearInterval(t);
   }, [load]);
 

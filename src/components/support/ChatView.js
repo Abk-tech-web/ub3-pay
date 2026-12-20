@@ -236,7 +236,7 @@ export default function ChatView({ mode, load, send, categories, showBanner, emp
 
   useFocusEffect(useCallback(() => {
     poll();
-    const t = setInterval(poll, 3000);
+    const t = setInterval(() => { if (!(typeof document !== 'undefined' && document.hidden)) poll(); }, 6000);
     return () => clearInterval(t);
   }, [poll]));
 

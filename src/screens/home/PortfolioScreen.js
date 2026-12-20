@@ -33,7 +33,7 @@ export default function PortfolioScreen({ navigation }) {
 
   useEffect(() => {
     if (user) refreshPortfolio(user.uid);
-    const interval = setInterval(() => { if (user) refreshPortfolio(user.uid); }, 10000);
+    const interval = setInterval(() => { if (user && !(typeof document !== 'undefined' && document.hidden)) refreshPortfolio(user.uid); }, 45000);
     return () => clearInterval(interval);
   }, [user]);
 
