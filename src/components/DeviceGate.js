@@ -1,25 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, DeviceEventEmitter, View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { AppState, View, Text, TextInput, TouchableOpacity, ActivityIndicator, StyleSheet, Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useAuth } from '../context/AuthContext';
 import { apiPost } from '../services/api';
 import { getDeviceId } from '../utils/device';
-
-// Watches every server reply. When the server refuses with device_not_verified, tell the gate to open.
-if (!global.__ub3DevWrap && typeof global.fetch === 'function') {
-  global.__ub3DevWrap = true;
-  const realFetch = global.fetch;
-  global.fetch = function () {
-    return realFetch.apply(this, arguments).then((res) => {
-      try {
-        if (res && res.status === 403) {
-          res.clone().json().then((j) => { if (j && j.error === 'device_not_verified') DeviceEventEmitter.emit('ub3:device'); }).catch(() => {});
-        }
-      } catch (e) { /* ignore */ }
-      return res;
-    });
-  };
-}
 
 const okKey = (uid) => 'ub3_dev_ok_' + String(uid || '').replace(/[^a-zA-Z0-9]/g, '');
 const MSG = { wrong_code: 'That code is not right.', code_expired: 'That code has expired. Tap Resend code.', too_many_tries: 'Too many wrong tries. Tap Resend code to get a new one.', no_code: 'Tap Resend code to get a new code.', email_failed: 'We could not send the email. Try again in a moment.', too_many_requests: 'Please wait a little, then try again.' };
@@ -27,9 +11,7 @@ const MSG = { wrong_code: 'That code is not right.', code_expired: 'That code ha
 // Covers the app until a new device is confirmed with the 6-digit code sent to the account email.
 export default function DeviceGate() {
   const { user, signOut } = useAuth();
-  const [ping, setPing] = useState(0);
-  useEffect(() => { const sub = DeviceEventEmitter.addListener('ub3:device', () => setPing((n) => n + 1)); return () => sub.remove(); }, []);
-  const uid = user && (user.emailVerified || ping > 0) ? user.uid : null;
+  const uid = user && user.emailVerified ? user.uid : null;
   const [phase, setPhase] = useState('idle'); // idle | checking | code
   const [masked, setMasked] = useState('');
   const [code, setCode] = useState('');
@@ -64,7 +46,7 @@ export default function DeviceGate() {
     }
   }, [uid]);
 
-  useEffect(() => { setCode(''); setMsg(''); check(true); }, [uid, check, ping]);
+  useEffect(() => { setCode(''); setMsg(''); check(true); }, [uid, check]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') check(false); });
     return () => { try { sub.remove(); } catch (e) { /* ignore */ } };
