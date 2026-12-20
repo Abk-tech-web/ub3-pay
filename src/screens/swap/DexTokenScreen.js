@@ -75,7 +75,7 @@ export default function DexTokenScreen({ route, navigation }) {
     const id = setInterval(() => {
       if (sheet || (navigation.isFocused && !navigation.isFocused())) return;
       (evm ? getEvmToken(chain, mint) : getToken(mint)).then((r) => { if (r && r.token) { setToken(r.token); setTokTick(Date.now()); if (r.token.usdPrice > 0) setTicks((t) => t.concat([{ time: Date.now(), price: r.token.usdPrice }]).slice(-240)); } }).catch(() => {});
-    }, 6000);
+    }, 10000);
     return () => clearInterval(id);
   }, [loaded, chain, mint, sheet]);
 
