@@ -3,7 +3,6 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendEmailVerification,
-  sendPasswordResetEmail,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   reload,
@@ -54,10 +53,6 @@ export async function refreshEmailVerifiedStatus() {
   if (!auth.currentUser) return false;
   await reload(auth.currentUser);
   return auth.currentUser.emailVerified;
-}
-
-export async function requestPasswordReset(email) {
-  await sendPasswordResetEmail(auth, email);
 }
 
 export async function signOut() {
