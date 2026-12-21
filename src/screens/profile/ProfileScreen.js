@@ -20,7 +20,7 @@ const HELP = {
   rows: [
     { key: 'Support', label: 'Customer service', sub: 'Chat with our team, 9am to 11pm', icon: 'headphones', color: '#06b6d4' },
     { key: 'Support', params: { report: true }, label: 'Report an issue', sub: 'Tell us what went wrong', icon: 'alert-triangle', color: '#ef4444' },
-    { key: 'Contact', url: 'mailto:support@ub3.org?subject=' + encodeURIComponent('UB3 Pay support'), label: 'Contact us', sub: 'support@ub3.org', icon: 'mail', color: '#8b5cf6' },
+    { key: 'Contact', url: 'mailto:support@ub3.org?subject=' + encodeURIComponent('UB3 Pay support'), label: 'Contact us', sub: 'Write to support@ub3.org', icon: 'mail', color: '#8b5cf6' },
   ],
 };
 
