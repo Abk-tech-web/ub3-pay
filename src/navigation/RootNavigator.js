@@ -1,5 +1,6 @@
 import React from 'react';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { navRef } from './navRef';
 import { View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -30,7 +31,7 @@ export default function RootNavigator() {
   if (!authChecked) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
 
   return (
-    <NavigationContainer key={user ? user.uid : 'guest'} theme={navTheme}>
+    <NavigationContainer ref={navRef} key={user ? user.uid : 'guest'} theme={navTheme}>
       {!user ? (
         <AuthNavigator />
       ) : !user.emailVerified ? (

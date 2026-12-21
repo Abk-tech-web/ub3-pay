@@ -11,6 +11,7 @@ import { getAvatarColor } from '../../utils/avatarColor';
 import { NotificationBadge } from '../../components/NotificationIndicators';
 import { pickAndUploadPhoto, removePhoto, photoError } from '../../services/profilePhoto';
 import UB3Loader from '../../components/UB3Loader';
+import { SocialRow } from '../../components/SupportSheet';
 
 const SHADOW = '#2a1260';
 
@@ -235,6 +236,11 @@ export default function ProfileScreen({ navigation }) {
               </View>
               <Text style={styles.signOutText}>Sign out</Text>
             </Pressable>
+          </Reveal>
+
+          <Reveal index={rowIndex + 1} style={{ marginTop: 30, alignItems: 'center' }}>
+            <SocialRow palette={{ sub: colors.textSecondary, accent: colors.violet, line: colors.border }} />
+            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 14 }}>support@ub3.org</Text>
           </Reveal>
         </View>
       </ScrollView>

@@ -6,6 +6,8 @@ import { apiPost } from '../services/api';
 import { biometricAvailable, biometricLabel, authenticate, getBioPref, setBioPref } from '../services/biometric';
 import UB3Loader from './UB3Loader';
 import ForgotPinModal from './ForgotPinModal';
+import SupportSheet, { SupportButton } from './SupportSheet';
+import { requestSupportAfterUnlock, openPendingSupport } from '../navigation/navRef';
 import { usePalette, Aurora, Glow, PinDots, PinKey, Rise, serifFont, lightFont } from './PinParts';
 
 const MSG = {
@@ -28,6 +30,8 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
   const [error, setError] = useState('');
   const [showErr, setShowErr] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [note, setNote] = useState('');
   const [bio, setBio] = useState({ available: false, enabled: false, label: 'Biometrics', pref: null });
   const shake = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(0.7)).current;
@@ -38,6 +42,7 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
     if (done.current) return;
     done.current = true;
     onUnlocked();
+    try { openPendingSupport(); } catch (e) { /* ignore */ }
   };
 
   const tryBio = async () => {
@@ -149,6 +154,9 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
   return (
     <View style={[styles.root, { backgroundColor: p.base }]}>
       <Aurora p={p} />
+      <View style={{ position: 'absolute', top: insets.top + (compact ? 10 : 16), right: 18, zIndex: 5 }}>
+        <SupportButton onPress={() => setHelp(true)} color={p.accent} bg={p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(124,58,237,0.12)'} />
+      </View>
       <View style={{ flex: 1, paddingTop: insets.top + (compact ? 22 : 54), paddingBottom: insets.bottom + 18 }}>
         <Rise enter={enter} at={0} style={{ alignItems: 'center' }}>
           <Animated.View style={{ alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop }] }}>
@@ -164,7 +172,7 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
         </Rise>
 
         <View style={styles.msgBox}>
-          {busy ? <UB3Loader size={34} color={p.accent} /> : error ? <Text style={[styles.error, { color: p.danger }]}>{error}</Text> : null}
+          {busy ? <UB3Loader size={34} color={p.accent} /> : error ? <Text style={[styles.error, { color: p.danger }]}>{error}</Text> : note ? <Text style={[styles.error, { color: p.accent }]}>{note}</Text> : null}
         </View>
 
         <Rise enter={enter} at={0.4} style={styles.pad}>
@@ -182,6 +190,8 @@ export default function LockScreen({ uid, onUnlocked, onSignOut }) {
           </Pressable>
         </Rise>
       </View>
+
+      <SupportSheet visible={help} onClose={() => setHelp(false)} mode="locked" palette={{ card: p.dark ? '#171329' : '#ffffff', text: p.text, sub: p.sub, accent: p.accent, line: p.keyEdge }} onLiveChat={() => { requestSupportAfterUnlock(); setNote('Enter your PIN and live chat will open.'); }} />
 
       {forgot ? (
         <ForgotPinModal

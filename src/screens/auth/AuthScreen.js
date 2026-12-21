@@ -6,6 +6,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
+import SupportSheet, { SupportButton, SocialRow } from '../../components/SupportSheet';
 import { useTheme } from '../../context/ThemeContext';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useAuth } from '../../context/AuthContext';
@@ -99,6 +100,7 @@ export default function AuthScreen({ navigation, route }) {
   const [error, setError] = useState('');
   const [refCode, setRefCode] = useState('');
   const [refState, setRefState] = useState('');
+  const [help, setHelp] = useState(false);
   const refLatest = useRef('');
 
   const pop = useRef(new Animated.Value(0.6)).current;
@@ -186,6 +188,9 @@ export default function AuthScreen({ navigation, route }) {
                 top: heroH - 34, backgroundColor: colors.bg, transform: [{ rotate }],
               }}
             />
+            <View style={{ position: 'absolute', top: insets.top + 10, right: 16, zIndex: 5 }}>
+              <SupportButton onPress={() => setHelp(true)} color="#fff" bg="rgba(255,255,255,0.18)" />
+            </View>
             <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 26, alignItems: 'center' }}>
               <Animated.View style={[styles.logoPlate, { transform: [{ scale: pop }] }]}>
                 <Image source={require('../../../assets/icon.png')} style={styles.logoImg} />
@@ -240,9 +245,13 @@ export default function AuthScreen({ navigation, route }) {
                 </Text>
               </Pressable>
             </Item>
+            <Item index={5} style={{ alignItems: 'center', marginTop: 28 }}>
+              <SocialRow palette={{ card: colors.bgCard, text: colors.textPrimary, sub: colors.textSecondary, accent: colors.violet, line: colors.border }} />
+            </Item>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <SupportSheet visible={help} onClose={() => setHelp(false)} mode="guest" palette={{ card: colors.bgCard, text: colors.textPrimary, sub: colors.textSecondary, accent: colors.violet, line: colors.border }} />
     </View>
   );
 }
