@@ -8,6 +8,7 @@ import { useTheme } from '../../context/ThemeContext';
 import ActivityIndicator from '../../components/UB3Loader';
 import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
+import PriceCandles from '../../components/dex/PriceCandles';
 import TradeSheet from '../../components/dex/TradeSheet';
 import Holders from '../../components/dex/Holders';
 import EvmHolders from '../../components/dex/EvmHolders';
@@ -173,7 +174,7 @@ export default function DexTokenScreen({ route, navigation }) {
 
         <View style={styles.chartArea}>
           {points === null ? <View style={styles.chartEmpty}><ActivityIndicator color={colors.violet} /></View>
-            : series.length > 1 ? <PriceLine points={series} color={trend} height={210} onScrub={setScrub} />
+            : series.length > 1 ? <PriceCandles points={series} height={210} onScrub={setScrub} />
               : (
                 <Pressable style={styles.chartEmpty} onPress={() => setRetry((n) => n + 1)}>
                   <Text style={styles.dim}>No chart right now. Tap to try again.</Text>
@@ -264,9 +265,7 @@ export default function DexTokenScreen({ route, navigation }) {
 
         {evm && token ? <EvmHolders chain={chain} addr={mint} symbol={token.symbol} price={token.usdPrice} /> : null}
 
-        {evm ? <SafetyCard colors={colors} checks={token && token.checks} pendingText={'Checking this token on ' + chainName + '. Treat it as risky until the scan finishes.'} note="Scans catch many scams but not all. Prices can still fall sharply." /> : null}
 
-        {token && token.warnings && !evm ? <SafetyCard colors={colors} checks={token.checks && token.checks.length ? token.checks : token.warnings.map((w) => ({ level: 'warn', text: w }))} note="Checks catch many scams but not all. Prices can still fall sharply." /> : null}
         </PageIn>
       </ScrollView>
 
