@@ -20,6 +20,7 @@ const HELP = {
   rows: [
     { key: 'Support', label: 'Customer service', sub: 'Chat with our team, 9am to 11pm', icon: 'headphones', color: '#06b6d4' },
     { key: 'Support', params: { report: true }, label: 'Report an issue', sub: 'Tell us what went wrong', icon: 'alert-triangle', color: '#ef4444' },
+    { key: 'Contact', url: 'mailto:support@ub3.org?subject=' + encodeURIComponent('UB3 Pay support'), label: 'Contact us', sub: 'support@ub3.org', icon: 'mail', color: '#8b5cf6' },
   ],
 };
 
@@ -240,7 +241,6 @@ export default function ProfileScreen({ navigation }) {
 
           <Reveal index={rowIndex + 1} style={{ marginTop: 30, alignItems: 'center' }}>
             <SocialRow palette={{ sub: colors.textSecondary, accent: colors.violet, line: colors.border }} />
-            <Text style={{ color: colors.textSecondary, fontSize: 12, marginTop: 14 }}>support@ub3.org</Text>
           </Reveal>
         </View>
       </ScrollView>
