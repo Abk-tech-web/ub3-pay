@@ -183,6 +183,18 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const over = !usdAmt && value > balance * (1 + 1e-9);
   const needsAccept = false; // warnings are shown in the token's Safety check, not as a pop-up before trading
   const busyElsewhere = gate || phase !== 'idle';
+  // Android: re-opening this sheet in the same instant the PIN or processing popup closes can leave a blank,
+  // stuck popup. So after those close we wait a moment before showing the sheet again.
+  const [settling, setSettling] = useState(false);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (busyElsewhere) { wasBusy.current = true; return undefined; }
+    if (!wasBusy.current) return undefined;
+    wasBusy.current = false;
+    setSettling(true);
+    const t = setTimeout(() => setSettling(false), 500);
+    return () => clearTimeout(t);
+  }, [busyElsewhere]);
   const hasAmount = usdAmt > 0 || value > 0;
   const price = token.usdPrice || 0;
   const target = parseFloat(lTarget) || 0;
@@ -650,7 +662,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   return (
     <>
-      <Modal visible={visible && !busyElsewhere} transparent animationType="slide" onRequestClose={onClose}>
+      <Modal visible={visible && !busyElsewhere && !settling} transparent animationType="slide" onRequestClose={onClose}>
         <View style={styles.overlay}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
           <View style={[styles.sheet, { borderColor: buying ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }]}>
