@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking, Animated, Easing } from 'react-native';
+import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking, Animated, Easing, TextInput } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -168,6 +168,9 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const [phase, setPhase] = useState('idle');
   const seq = useRef(0);
   const refreshes = useRef(0);
+  const [slip, setSlip] = useState(500);
+  const [customOn, setCustomOn] = useState(false);
+  const [customTxt, setCustomTxt] = useState('');
 
   const buying = side === 'buy';
   const unit = buying ? paySym : token.symbol;
@@ -198,6 +201,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     if (!visible) return;
     clear();
     setAmount(''); setUsdAmt(0); setSellAll(false); setReceipt(null); setPlaced(null); setMode('market');
+    setSlip(500); setCustomOn(false); setCustomTxt('');
     setLTarget(''); setLPct(''); setLAmount(''); setLAll(false); setField('target'); setError('');
     setPaySym((s) => (PAYS.indexOf(s) >= 0 ? s : PAYS[0]));
     if (preset && preset.side === side) {
@@ -215,14 +219,14 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     const id = ++seq.current;
     setLoading(true);
     const t = setTimeout(() => {
-      const body = { chain, mint: token.mint, side, quoteSymbol: paySym, acceptRisk: accepted };
+      const body = { chain, mint: token.mint, side, quoteSymbol: paySym, acceptRisk: true, slippageBps: slip };
       if (usdAmt > 0) body.usdAmount = usdAmt; else body.amount = sellAll ? 'max' : amount;
       quoteDex(body)
         .then((q) => { if (id === seq.current) { setQuote(q); setError(''); setLoading(false); } })
         .catch((e) => { if (id === seq.current) { setQuote(null); const full = String(e.code || e.message || ''); const cut = full.indexOf(':'); setError(message(cut > 0 ? full.slice(0, cut) : full, gasName, minUsd) + (cut > 0 ? '\n(' + full.slice(cut + 1) + ')' : '')); setLoading(false); } });
     }, round ? 0 : 350);
     return () => clearTimeout(t);
-  }, [visible, mode, amount, usdAmt, paySym, side, accepted, round, busyElsewhere]);
+  }, [visible, mode, amount, usdAmt, paySym, side, accepted, round, busyElsewhere, slip]);
 
   // Quotes live 30 seconds: fetch a new one while there is still time to confirm.
   useEffect(() => {
@@ -298,7 +302,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   const onPin = (pin) => finish(async () => {
     if (limitMode) {
-      const o = await createLimit({ chain, mint: token.mint, side, quoteSymbol: paySym, amount: lAll ? 'max' : lAmount, target, days, acceptRisk: accepted }, pin);
+      const o = await createLimit({ chain, mint: token.mint, side, quoteSymbol: paySym, amount: lAll ? 'max' : lAmount, target, days, acceptRisk: true, slippageBps: slip }, pin);
       setPhase('success');
       Vibration.vibrate([0, 70, 90, 70]);
       await new Promise((res) => setTimeout(res, 450));
@@ -410,6 +414,45 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const tokenCoin = <Coin token={token} size={28} />;
   const chainName = chain === 'solana' ? 'Solana' : chain === 'base' ? 'Base' : chain === 'robinhood' ? 'Robinhood Chain' : 'BNB Chain';
 
+
+  // Slippage: 5% is set on every trade unless the person picks another one.
+  const SLIPS = [[500, '5%'], [1000, '10%'], [1500, '15%']];
+  const pickSlip = (v) => { Vibration.vibrate(8); setCustomOn(false); setCustomTxt(''); if (v !== slip) { clear(); setSlip(v); } };
+  const onCustom = (t) => {
+    const s = String(t).replace(',', '.').replace(/[^0-9.]/g, '').slice(0, 5);
+    setCustomTxt(s);
+    const n = parseFloat(s);
+    if (n > 0) { const bps = Math.round(Math.min(50, Math.max(0.1, n)) * 100); if (bps !== slip) { clear(); setSlip(bps); } }
+  };
+  const slipText = (slip / 100) + '%';
+  const slipBlock = (
+    <View style={{ marginTop: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={styles.dim}>Slippage</Text>
+        <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: 6 }}>
+          {SLIPS.map(([v, l]) => (
+            <Pressable key={v} onPress={() => pickSlip(v)} style={[styles.sChip, !customOn && slip === v && styles.qchipOn]}>
+              <Text style={[styles.qchipText, !customOn && slip === v && { color: GOLD }]}>{l}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => { Vibration.vibrate(8); setCustomOn(true); }} style={[styles.sChip, customOn && styles.qchipOn]}>
+            <Text style={[styles.qchipText, customOn && { color: GOLD }]}>{customOn && customTxt ? customTxt + '%' : 'Custom'}</Text>
+          </Pressable>
+        </View>
+      </View>
+      {customOn ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 8 }}>
+          <Text style={styles.dim}>Custom slippage</Text>
+          <TextInput value={customTxt} onChangeText={onCustom} keyboardType="decimal-pad" placeholder="7" placeholderTextColor={p.sub} maxLength={5} style={{ flex: 1, height: 38, borderRadius: 12, borderWidth: 1, borderColor: p.keyEdge, color: p.text, paddingHorizontal: 12, fontSize: 15, fontWeight: '800' }} />
+          <Text style={{ color: p.text, fontSize: 15, fontWeight: '800' }}>%</Text>
+        </View>
+      ) : null}
+      <Text style={[styles.dim, { marginTop: 6, lineHeight: 17 }, slip >= 1500 && { color: GOLD }]}>
+        {slipText + ' slippage is set for this trade. ' + (slip >= 1500 ? 'High slippage can mean a worse price. ' : '') + 'Tiny tokens move fast, so a trade can fill a little away from the price you see. Change it above if you want.'}
+      </Text>
+    </View>
+  );
+
   let body;
   if (placed) {
     const sd = buying ? UP : DOWN;
@@ -478,6 +521,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         {head}
         <Rise k="limit">
           {paySwitch}
+          {slipBlock}
           <Card p={p} active={targetOn}>
             <Pressable onPress={() => setField('target')}>
               <View style={styles.cardHead}>
@@ -548,6 +592,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         {head}
         <Rise k="market">
           {paySwitch}
+          {slipBlock}
           {buying ? (
             <View style={{ marginTop: 14 }}>
               <Text style={styles.dim}>Quick buy</Text>
@@ -644,6 +689,7 @@ const getStyles = (p) => StyleSheet.create({
   customRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: p.keyEdge },
   customValue: { color: p.colors.textPrimary, fontSize: 22, fontWeight: '800' },
   qchipText: { color: p.text, fontSize: 13, fontWeight: '800' },
+  sChip: { minWidth: 56, height: 32, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: p.keyEdge, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },
   payRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
   segment: { flexDirection: 'row', backgroundColor: p.keyFill, borderWidth: 1, borderColor: p.keyEdge, borderRadius: 18, padding: 3 },
   segItem: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 15 },

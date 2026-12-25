@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { getDexStatus } from '../services/dexService';
+import { loadList, saveList } from '../services/localRecents';
+import { useAuth } from '../context/AuthContext';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Feather } from '@expo/vector-icons';
@@ -166,11 +169,33 @@ function ProfileStackScreen() {
 export default function MainTabNavigator() {
   const { colors } = useTheme();
   const [dexOn, setDexOn] = useState(false);
+  const { user } = useAuth();
+  const dexKey = 'dex_on_' + (user ? user.uid : 'guest');
+  // The Dex tab shows at once from the last answer saved on the phone, then the server confirms.
+  // A slow or failed check never hides it: it is asked again (and again when the app comes back to the front).
   useEffect(() => {
     let alive = true;
-    getDexStatus().then((s) => { if (alive) setDexOn(!!(s && s.enabled)); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
+    let timer = null;
+    let tries = 0;
+    loadList(dexKey).then((l) => { if (alive && l && l[0] === true) setDexOn(true); });
+    const check = () => {
+      clearTimeout(timer);
+      getDexStatus().then((s) => {
+        if (!alive) return;
+        tries = 0;
+        const on = !!(s && s.enabled);
+        setDexOn(on);
+        saveList(dexKey, [on]);
+      }).catch(() => {
+        if (!alive) return;
+        tries += 1;
+        if (tries <= 10) timer = setTimeout(check, Math.min(15000, 1500 * tries));
+      });
+    };
+    check();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { tries = 0; check(); } });
+    return () => { alive = false; clearTimeout(timer); if (sub && sub.remove) sub.remove(); };
+  }, [dexKey]);
   return (
     <Tab.Navigator
         tabBar={(props) => <CustomTabBar {...props} />}
