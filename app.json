@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#0A0A0C",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
@@ -14,6 +15,7 @@
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "package": "app.ub3pay.wallet",
+      "backgroundColor": "#0A0A0C",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

@@ -483,15 +483,6 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         </Pressable>
       </View>
     );
-    body = (
-      <View style={{ paddingTop: 4 }}>
-        <Text style={[styles.warnTitle, serif, { textAlign: 'center' }]}>{'Sold ' + num(receipt.fromAmount) + ' ' + receipt.fromSymbol.replace('*', '')}</Text>
-        <PnlShare card={receipt.pnl} />
-        <Pressable onPress={onClose} style={[styles.button, { backgroundColor: c.violet, marginTop: 14 }]}>
-          <Text style={styles.buttonText}>Done</Text>
-        </Pressable>
-      </View>
-    );
   } else if (receipt) {
     body = (
       <View style={{ alignItems: 'center', paddingTop: 8 }}>
