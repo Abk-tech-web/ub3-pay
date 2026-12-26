@@ -31,6 +31,7 @@ function quoteMessage(e) {
   if (c === 'ngn_capacity') return 'Naira selling is at capacity for today. Please try again tomorrow.';
   if (c === 'price_unavailable' || c === 'balance_unavailable') return 'Could not get a live price. Please try again.';
   if (c === 'unsupported_pair') return 'This pair is not available yet.';
+  if (c === 'naira_soon') return 'Swapping to and from Naira is coming soon.';
   return 'Could not get a quote. Please try again.';
 }
 
@@ -105,7 +106,7 @@ export default function SwapScreen({ navigation, route }) {
     return ['ethereum', 'eth', 'mainnet', 'ethereummainnet'].indexOf(k) < 0;
   });
   const [sellSymbol, setSellSymbol] = useState((route && route.params && route.params.symbol) || 'USDT');
-  const [buySymbol, setBuySymbol] = useState('NGN');
+  const [buySymbol, setBuySymbol] = useState(((route && route.params && route.params.symbol) || 'USDT') === 'SOL' ? 'USDC' : 'SOL');
   const [amount, setAmount] = useState('');
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
@@ -119,6 +120,7 @@ export default function SwapScreen({ navigation, route }) {
 
   const isCryptoToCrypto = sellSymbol !== 'NGN' && buySymbol !== 'NGN';
   const isNgnToCrypto = sellSymbol === 'NGN' && buySymbol !== 'NGN';
+  const ngnPair = sellSymbol === 'NGN' || buySymbol === 'NGN'; // Naira swaps are coming soon
   const C2C = ['SOL', 'BNB', 'ETH', 'USDC', 'USDT'];
   const [sellNet, setSellNet] = useState('');
   const [buyNet, setBuyNet] = useState('');
@@ -134,7 +136,7 @@ export default function SwapScreen({ navigation, route }) {
 
   useEffect(() => {
     setQuoteErr('');
-    if (!isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
+    if (ngnPair || !isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
     setQuoting(true);
     let alive = true;
     const t = setTimeout(() => {
@@ -162,7 +164,7 @@ export default function SwapScreen({ navigation, route }) {
   const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included') : quote && !isCryptoToCrypto
     ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included'
     : 'Live P2P rate \u00B7 1% fee included';
-  const canContinue = !!quote && (!isCryptoToCrypto || c2cOk);
+  const canContinue = !ngnPair && !!quote && (!isCryptoToCrypto || c2cOk);
 
   return (
     <View style={styles.root}>
@@ -182,12 +184,12 @@ export default function SwapScreen({ navigation, route }) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Swap</Text>
-              <Text style={styles.subtitle}>Convert your crypto to Naira instantly</Text>
+              <Text style={styles.subtitle}>Swap your crypto in seconds</Text>
             </View>
           </View>
           <View style={styles.ratePill}>
             <PulseDot color="#34D399" size={5} />
-            <Text style={styles.rateText} numberOfLines={1}>{rateText}</Text>
+            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Naira swaps coming soon' : rateText}</Text>
           </View>
         </LinearGradient>
 
@@ -266,6 +268,13 @@ export default function SwapScreen({ navigation, route }) {
             <View style={styles.comingSoon}>
               <Feather name="alert-circle" size={16} color="#f59e0b" />
               <Text style={styles.comingSoonText}>Only SOL, BNB, ETH (Base, Arbitrum, Optimism or Robinhood), USDC (Solana or Base) and USDT (Solana, BNB Chain or Base) can be swapped with each other for now. More coins are coming soon.</Text>
+            </View>
+          ) : null}
+
+          {ngnPair ? (
+            <View style={styles.comingSoon}>
+              <Feather name="clock" size={16} color="#f59e0b" />
+              <Text style={styles.comingSoonText}>Swapping to and from Naira is coming soon. Crypto to crypto swaps work now: pick two coins above.</Text>
             </View>
           ) : null}
 
