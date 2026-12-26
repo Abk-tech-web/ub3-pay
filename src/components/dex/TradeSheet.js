@@ -235,7 +235,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       if (usdAmt > 0) body.usdAmount = usdAmt; else body.amount = sellAll ? 'max' : amount;
       quoteDex(body)
         .then((q) => { if (id === seq.current) { setQuote(q); setError(''); setLoading(false); } })
-        .catch((e) => { if (id === seq.current) { setQuote(null); const full = String(e.code || e.message || ''); const cut = full.indexOf(':'); setError(message(cut > 0 ? full.slice(0, cut) : full, gasName, minUsd) + (cut > 0 ? '\n(' + full.slice(cut + 1) + ')' : '')); setLoading(false); } });
+        .catch((e) => { if (id === seq.current) { setQuote(null); const full = String(e.code || e.message || ''); const cut = full.indexOf(':'); const c0 = cut > 0 ? full.slice(0, cut) : full; const lowHint = c0 === 'below_minimum' && buying && paySym === nativeSym ? ' If you used Max, ' + reserve + ' ' + nativeSym + ' is kept for network costs. Add more ' + nativeSym + ' to trade.' : ''; setError(message(c0, gasName, minUsd) + lowHint + (cut > 0 ? '\n(' + full.slice(cut + 1) + ')' : '')); setLoading(false); } });
     }, round ? 0 : 350);
     return () => clearTimeout(t);
   }, [visible, mode, amount, usdAmt, paySym, side, accepted, round, busyElsewhere, slip]);
@@ -465,6 +465,8 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     </View>
   );
 
+  const maxNote = buying && paySym === nativeSym ? <Text style={[styles.dim, { marginTop: 8 }]}>{'Max keeps ' + reserve + ' ' + nativeSym + ' for network costs.'}</Text> : null;
+
   let body;
   if (placed) {
     const sd = buying ? UP : DOWN;
@@ -580,6 +582,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
               {estimate ? <Text style={[styles.dim, { marginTop: 6 }]}>{estimate}</Text> : null}
             </Pressable>
             {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
+            {maxNote}
           </Card>
           <View style={[styles.chipRow, { alignItems: 'center' }]}>
             <Text style={[styles.dim, { marginRight: 4 }]}>Valid for</Text>
@@ -622,6 +625,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             </View>
             <Text style={[styles.dim, { textAlign: 'right', marginTop: 4, minHeight: 16 }]}>{usdIn}</Text>
             {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
+            {maxNote}
             <View style={styles.midRow}>
               <View style={styles.hairFlex} />
               <View style={[styles.arrow, { borderColor: 'rgba(255,255,255,0.16)' }]}><Feather name="arrow-down" size={15} color={GOLD} /></View>
