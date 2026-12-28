@@ -551,7 +551,63 @@ function GuardTab({ d, reload }) {
   );
 }
 
-const TABS = [['overview', 'Overview'], ['dex', 'Dex'], ['users', 'Users'], ['security', 'Security'], ['partners', 'Partners'], ['guard', 'Safety']];
+function RatesTab({ d, reload }) {
+  const fmt = (n) => (n == null ? '' : String(n));
+  const [rate, setRate] = useState(fmt(d.usdNgn));
+  const [px, setPx] = useState(() => { const o = {}; (d.coins || []).forEach((c) => { o[c.symbol] = fmt(c.ngn); }); return o; });
+  const [note, setNote] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const clean = (v) => String(v == null ? '' : v).replace(/[^0-9.]/g, '');
+  const inp = { backgroundColor: C.card2, color: C.text, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 1, borderColor: C.line, fontWeight: '800' };
+  const live = Number(clean(rate)) || Number(d.usdNgn) || 0;
+  const save = async () => {
+    if (busy) return;
+    const coins = {};
+    (d.coins || []).forEach((c) => { const v = clean(px[c.symbol]); coins[c.symbol] = v === '' ? null : Number(v); });
+    const body = { coins, confirm: confirm };
+    if (clean(rate) !== '') body.usdNgn = Number(clean(rate));
+    setBusy(true); setNote('Saving...');
+    try {
+      await apiPost('/admin-api/rates', body);
+      setConfirm(false); setNote('Saved. Users see it within about 10 seconds.'); reload();
+    } catch (e) {
+      const code = e && (e.code || e.message);
+      if (code === 'big_change') { setConfirm(true); setNote('Big change: ' + (((e.data && e.data.warn) || e.warn || []).join('; ') || 'a price or the dollar rate moved a lot (check for typos)') + '. Tap the button again to confirm.'); }
+      else if (code === 'bad_rate') setNote('Dollar rate must be between 100 and 100,000.');
+      else if (code === 'bad_price') setNote('One of the coin prices is not valid.');
+      else setNote('Could not save. Try again.');
+    }
+    setBusy(false);
+  };
+  return (
+    <View>
+      <Card title="Dollar rate (USD to Naira)" index={0}>
+        <Text style={s.rowSub}>This is what 1 US dollar pays in Naira. Used for any coin where you leave the Naira price blank.</Text>
+        <TextInput value={rate} onChangeText={(v) => { setRate(clean(v)); setConfirm(false); }} keyboardType="decimal-pad" placeholder="e.g. 1450" placeholderTextColor={C.dim} style={[inp, { marginTop: 10 }]} />
+      </Card>
+      <Card title="Naira price per coin" index={1}>
+        <Text style={[s.rowSub, { marginBottom: 10 }]}>Type what 1 coin is worth in Naira. Leave blank for automatic (live dollar price x dollar rate). Users still pay your fee on top.</Text>
+        {(d.coins || []).map((c) => (
+          <View key={c.symbol} style={{ marginBottom: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+              <Text style={s.rowTitle}>{c.symbol} <Text style={s.rowSub}>{c.name}</Text></Text>
+              <Text style={s.rowSub}>{c.usd > 0 ? usd(c.usd) + (live > 0 ? '  auto ' + ngn(c.usd * live) : '') : 'no live price'}</Text>
+            </View>
+            <TextInput value={px[c.symbol] || ''} onChangeText={(v) => { setPx((o) => Object.assign({}, o, { [c.symbol]: clean(v) })); setConfirm(false); }} keyboardType="decimal-pad" placeholder={c.usd > 0 && live > 0 ? 'Auto' : 'Naira per 1 ' + c.symbol} placeholderTextColor={C.dim} style={inp} />
+          </View>
+        ))}
+        <TouchableOpacity activeOpacity={0.85} onPress={save} style={{ backgroundColor: confirm ? C.amber : C.violet, borderRadius: 12, paddingVertical: 12, alignItems: 'center', opacity: busy ? 0.6 : 1 }}>
+          <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>{confirm ? 'Confirm and save' : 'Save rates'}</Text>
+        </TouchableOpacity>
+        {note ? <Text style={{ color: C.violet2, marginTop: 10, fontSize: 13 }}>{note}</Text> : null}
+        {d.updatedAt ? <Text style={[s.rowSub, { marginTop: 8 }]}>Last changed {when(d.updatedAt)}</Text> : null}
+      </Card>
+    </View>
+  );
+}
+
+const TABS = [['overview', 'Overview'], ['dex', 'Dex'], ['users', 'Users'], ['security', 'Security'], ['partners', 'Partners'], ['guard', 'Safety'], ['rates', 'Rates']];
 
 function AdminDashboard({ visible, onClose }) {
   const [tab, setTab] = useState('overview');
@@ -570,7 +626,7 @@ function AdminDashboard({ visible, onClose }) {
     if (!silent) setLoading(true);
     setErr('');
     try {
-      const path = tab === 'overview' ? '/admin-api/overview?days=' + ovDays + (silent ? '' : '&fresh=1') : tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : tab === 'guard' ? '/guard/overview' : tab === 'partners' ? '/admin-api/partners' : '/admin-api/security?days=7';
+      const path = tab === 'overview' ? '/admin-api/overview?days=' + ovDays + (silent ? '' : '&fresh=1') : tab === 'dex' ? '/admin-api/dex?days=' + days : tab === 'users' ? '/admin-api/users' : tab === 'rates' ? '/admin-api/rates' : tab === 'guard' ? '/guard/overview' : tab === 'partners' ? '/admin-api/partners' : '/admin-api/security?days=7';
       const r = await apiGet(path);
       ver.current += 1;
       setData((p) => ({ ...p, [tab + (tab === 'dex' ? days : tab === 'overview' ? ovDays : '')]: r }));
@@ -580,7 +636,7 @@ function AdminDashboard({ visible, onClose }) {
   }, [tab, days, ovDays]);
 
   useEffect(() => { if (visible) load(false); }, [visible, load]);
-  useEffect(() => { if (!visible || tab === 'guard') return undefined; const t = setInterval(() => load(true), 30000); return () => clearInterval(t); }, [visible, load]);
+  useEffect(() => { if (!visible || tab === 'guard' || tab === 'rates') return undefined; const t = setInterval(() => load(true), 30000); return () => clearInterval(t); }, [visible, load]);
   useEffect(() => { Animated.spring(slide, { toValue: TABS.findIndex((x) => x[0] === tab), friction: 8, tension: 90, useNativeDriver: true }).start(); }, [tab, slide]);
 
   const key = tab + (tab === 'dex' ? days : tab === 'overview' ? ovDays : '');
@@ -617,6 +673,7 @@ function AdminDashboard({ visible, onClose }) {
           {d && tab === 'security' ? <SecurityTab key="s" d={d} reload={() => load(false)} /> : null}
           {d && tab === 'partners' ? <PartnersTab key="p" d={d} reload={() => load(false)} /> : null}
           {d && tab === 'guard' ? <GuardTab key="g" d={d} reload={() => load(false)} /> : null}
+          {d && tab === 'rates' ? <RatesTab key={'r' + (d.updatedAt || 0)} d={d} reload={() => load(false)} /> : null}
         </ScrollView>
       </View>
     </Modal>
@@ -635,7 +692,7 @@ const s = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: 16, marginBottom: 6, backgroundColor: C.card, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: C.line },
   tabInd: { position: 'absolute', top: 4, left: 4, bottom: 4, borderRadius: 12, backgroundColor: C.violet, shadowColor: C.violet, shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 6 },
   tabBtn: { flex: 1, paddingVertical: 11, alignItems: 'center' },
-  tabText: { color: C.dim, fontWeight: '800', fontSize: 12 },
+  tabText: { color: C.dim, fontWeight: '800', fontSize: 11 },
   updated: { color: C.dim, fontSize: 12, marginBottom: 12 },
   chips: { flexDirection: 'row', marginBottom: 14 },
   chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, marginRight: 8 },

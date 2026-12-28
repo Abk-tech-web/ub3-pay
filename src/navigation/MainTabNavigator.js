@@ -26,6 +26,7 @@ import SwapCryptoToNairaScreen from '../screens/swap/SwapCryptoToNairaScreen';
 import SwapScreen from '../screens/swap/SwapScreen';
 import SwapNairaToCryptoScreen from '../screens/swap/SwapNairaToCryptoScreen';
 import SwapConfirmationScreen from '../screens/swap/SwapConfirmationScreen';
+import RatesScreen from '../screens/swap/RatesScreen';
 import DexScreen from '../screens/swap/DexScreen';
 import DexTokenScreen from '../screens/swap/DexTokenScreen';
 import CommunityScreen from '../screens/swap/CommunityScreen';
@@ -112,6 +113,7 @@ function SwapStackScreen() {
       <SwapStack.Screen name="SwapCryptoToNaira" component={SwapCryptoToNairaScreen} />
       <SwapStack.Screen name="SwapNairaToCrypto" component={SwapNairaToCryptoScreen} />
       <SwapStack.Screen name="SwapConfirmation" component={SwapConfirmationScreen} />
+      <SwapStack.Screen name="SwapRates" component={RatesScreen} />
       <SwapStack.Screen name="TransactionReceipt" component={TransactionReceiptScreen} />
     </SwapStack.Navigator>
   );
