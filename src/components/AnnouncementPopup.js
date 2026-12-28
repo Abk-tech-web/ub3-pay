@@ -20,6 +20,7 @@ export default function AnnouncementPopup() {
   const uid = user && user.uid;
   const [item, setItem] = useState(null);
   const lastFetch = useRef(0);
+  const shownSticky = useRef({}); // sticky (Security) notices already dismissed during this app open
   const scale = useRef(new Animated.Value(0.9)).current;
   const fade = useRef(new Animated.Value(0)).current;
 
@@ -32,8 +33,12 @@ export default function AnnouncementPopup() {
       let seen = 0;
       try { seen = Number(await SecureStore.getItemAsync(keyFor(uid))) || 0; } catch (e) {}
       const r = await apiGet('/announcements');
-      const list = ((r && r.items) || []).filter((i) => i.active !== false && i.createdAt > seen);
+      const all = ((r && r.items) || []).filter((i) => i.active !== false);
+      const list = all.filter((i) => i.createdAt > seen);
+      // Security notices come back on every app open until they are hidden from the admin screen
+      const sticky = all.filter((i) => i.type === 'security' && !shownSticky.current[i.id]);
       if (list.length) setItem(list[0]);
+      else if (sticky.length) setItem(sticky[0]);
     } catch (e) {}
   };
 
@@ -55,6 +60,7 @@ export default function AnnouncementPopup() {
 
   const dismiss = async () => {
     const it = item;
+    if (it && it.id) shownSticky.current[it.id] = true;
     setItem(null);
     if (it && uid) {
       try { await SecureStore.setItemAsync(keyFor(uid), String(it.createdAt)); } catch (e) {}
