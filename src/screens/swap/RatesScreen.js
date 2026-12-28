@@ -40,11 +40,13 @@ function Rise({ index, children }) {
   );
 }
 
+let RATES_LAST = null;
+
 export default function RatesScreen({ navigation }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(RATES_LAST);
   const [err, setErr] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [dirs, setDirs] = useState({});
@@ -65,6 +67,7 @@ export default function RatesScreen({ navigation }) {
         if (c.youGetNgn != null) prev.current[c.symbol] = c.youGetNgn;
       });
       if (Object.keys(d).length) setDirs((o) => Object.assign({}, o, d));
+      RATES_LAST = r;
       setData(r);
       setErr('');
     } catch (e) {
