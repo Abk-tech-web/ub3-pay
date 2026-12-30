@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator, Keyboard } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator, Keyboard, Vibration } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../context/ThemeContext';
 import { useWallet } from '../context/WalletContext';
 import PinGate from './PinGate';
+import ProcessingOverlay from './ProcessingOverlay';
 import { apiPost } from '../services/api';
 
 const PIN_CODES = ['PIN_INVALID', 'PIN_LOCKED', 'PIN_NOT_SET', 'PIN_REQUIRED'];
@@ -26,6 +28,11 @@ export default function BuyUsdt({ initialAmount }) {
   const [gate, setGate] = useState(false);
   const [pinErr, setPinErr] = useState('');
   const [keyboard, setKeyboard] = useState(0);
+  const [paying, setPaying] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
+  const navigation = useNavigation();
+  const order = useRef(null);
+  const shown = useRef(false);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
@@ -34,19 +41,58 @@ export default function BuyUsdt({ initialAmount }) {
   }, []);
 
   useEffect(() => {
-    if (stage !== 'progress' || !orderId || state === 'completed') return undefined;
-    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => setState(r.status)).catch(() => {}); }, 5000);
+    if (stage !== 'progress' || paying || !orderId || state === 'completed') return undefined;
+    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => setState(r.status)).catch(() => {}); }, 3000);
     return () => clearInterval(t);
-  }, [stage, orderId, state]);
+  }, [stage, paying, orderId, state]);
 
   const total = price ? price.amountNgn + price.sendFee : 0;
   const short = price ? total > balance : false;
 
-  const reset = () => { setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
+  const reset = () => { order.current = null; shown.current = false; setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
   const start = () => {
-    if (stage === 'progress' && state === 'completed') reset();
-    else if (stage === 'amount' && initialAmount) setAmount(initialAmount);
+    if (stage === 'amount' && initialAmount) setAmount(initialAmount);
     setOpen(true);
+  };
+
+  // success: the same tick, sound and receipt as the other payments
+  const finish = async () => {
+    setOpen(false);
+    setCelebrate(true);
+    Vibration.vibrate([0, 70, 90, 70]);
+    await new Promise((r) => setTimeout(r, 1300));
+    navigation.navigate('TransactionReceipt', {
+      amountPrefix: '+ ',
+      amount: price.usdt + ' USDT',
+      topRightLabel: 'Buy USDT',
+      topRightIcon: 'swap-horizontal-outline',
+      rows: [
+        { label: 'Type', value: 'Buy USDT' },
+        { label: 'Paid', value: naira(total) },
+        { label: 'Receiving', value: 'About ' + price.usdt + ' USDT' },
+        { label: 'Network', value: 'BNB Chain' },
+        { label: 'Fees', value: price.feeLabel.replace(/NGN /g, '\u20A6') + ' + ' + naira(price.sendFee) + ' transfer' },
+      ],
+      date: new Date().toISOString(),
+      status: 'success',
+    });
+    setTimeout(() => { setCelebrate(false); reset(); }, 700);
+  };
+
+  useEffect(() => {
+    if (open && stage === 'progress' && state === 'completed' && price && !shown.current) {
+      shown.current = true;
+      finish();
+    }
+  }, [open, stage, state]);
+
+  // start preparing the order while the PIN is being typed
+  const prepare = () => {
+    if (!order.current) {
+      order.current = apiPost('/buy-usdt/create', { amountNgn: price.amountNgn });
+      order.current.catch(() => {});
+    }
+    return order.current;
   };
 
   const review = async () => {
@@ -56,6 +102,7 @@ export default function BuyUsdt({ initialAmount }) {
     try {
       const p = await apiPost('/buy-usdt/quote', { amountNgn: Number(amount) });
       setPrice(p);
+      order.current = null;
       setOrderId('');
       setStage('review');
     } catch (e) { setErr((e && (e.message || e.code)) || 'Please try again.'); }
@@ -63,31 +110,31 @@ export default function BuyUsdt({ initialAmount }) {
   };
 
   const pay = async (pin) => {
-    setBusy(true);
     setPinErr('');
     setErr('');
+    setGate(false);
+    setPaying(true);
+    setState('waiting');
+    setStage('progress');
     try {
-      let id = orderId;
-      if (!id) {
-        const o = await apiPost('/buy-usdt/create', { amountNgn: price.amountNgn });
-        id = o.orderId;
-        setOrderId(id);
-      }
-      await apiPost('/buy-usdt/pay-from-balance', { orderId: id, pin: pin });
+      const o = await prepare();
+      setOrderId(o.orderId);
+      await apiPost('/buy-usdt/pay-from-balance', { orderId: o.orderId, pin: pin });
       if (adjustNgnBalance) adjustNgnBalance(-total);
-      setState('waiting');
-      setStage('progress');
-      setGate(false);
+      setPaying(false);
     } catch (e) {
       const c = (e && (e.code || e.message)) || '';
-      if (PIN_CODES.indexOf(c) >= 0) setPinErr(c);
-      else {
-        setGate(false);
+      setPaying(false);
+      setStage('review');
+      if (PIN_CODES.indexOf(c) >= 0) {
+        setGate(true);
+        setTimeout(() => setPinErr(c), 150);
+      } else {
+        order.current = null;
         setOrderId('');
         setErr(c || 'Payment failed. Please try again.');
       }
     }
-    setBusy(false);
   };
 
   const s = {
@@ -170,21 +217,21 @@ export default function BuyUsdt({ initialAmount }) {
                   {row('Total from balance', naira(total), true)}
                 </View>
                 <Text style={[s.label, { textAlign: 'center', marginTop: 12, color: short ? '#ef4444' : colors.textSecondary }]}>{short ? 'Not enough balance. You have ' + naira(balance) : 'Balance: ' + naira(balance)}</Text>
-                {button('Pay from UB3 Pay balance', () => { setPinErr(''); setErr(''); setGate(true); }, short)}
+                {button('Pay from UB3 Pay balance', () => { setPinErr(''); setErr(''); prepare(); setGate(true); }, short)}
               </View>
             ) : null}
 
             {stage === 'progress' && price ? (
               <View>
-                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', price.usdt + ' USDT', naira(total) + ' paid from your balance')}
+                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', price.usdt + ' USDT', naira(total) + ' from your balance')}
                 <View style={[s.card, { paddingVertical: 8 }]}>
-                  {step(true, false, 'Paid from your UB3 Pay balance')}
-                  {step(state === 'processing' || done, state === 'waiting', 'Confirming payment')}
+                  {step(!paying, paying, paying ? 'Paying from your UB3 Pay balance' : 'Paid from your UB3 Pay balance')}
+                  {step(state === 'processing' || done, !paying && state === 'waiting', 'Confirming payment')}
                   {step(done, state === 'processing', 'Sending USDT to your BNB Chain wallet')}
                 </View>
                 {state === 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>This purchase is being reviewed. Support will help you.</Text> : null}
                 {!done && state !== 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}
-                {button(done ? 'Done' : 'Close', () => { setOpen(false); if (done) reset(); })}
+                {button('Close', () => setOpen(false))}
               </View>
             ) : null}
 
@@ -192,7 +239,8 @@ export default function BuyUsdt({ initialAmount }) {
           </ScrollView>
         </View>
       </Modal>
-      <PinGate visible={gate} busy={busy} errorCode={pinErr} onSubmit={pay} onCancel={() => setGate(false)} />
+      <PinGate visible={gate} busy={false} errorCode={pinErr} onSubmit={pay} onCancel={() => setGate(false)} />
+      <ProcessingOverlay visible={celebrate} phase="success" title="Purchase successful" />
     </View>
   );
 }
