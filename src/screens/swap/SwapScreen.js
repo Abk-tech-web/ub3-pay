@@ -362,7 +362,7 @@ export default function SwapScreen({ navigation, route }) {
           <Pressable
             disabled={!canContinue}
             onPress={() => navigation.navigate('SwapConfirmation', { direction: c2cOk ? 'crypto_to_crypto' : isNgnToCrypto ? 'ngn_to_crypto' : 'crypto_to_ngn', symbol: c2cOk ? sellSymbol : isNgnToCrypto ? buySymbol : sellSymbol, amount, quote })}
-            style={({ pressed }) => [styles.bigBtn, !canContinue && { opacity: 0.45 }, pressed && { opacity: 0.88 }]}
+            style={({ pressed }) => [styles.bigBtn, ngnPair && { display: 'none' }, !canContinue && { opacity: 0.45 }, pressed && { opacity: 0.88 }]}
           >
             <Text style={styles.bigBtnText}>Continue</Text>
             <Feather name="arrow-right" size={18} color="#fff" />

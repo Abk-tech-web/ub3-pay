@@ -1,18 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { Keyboard, View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator, Keyboard } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '../context/ThemeContext';
+import { useWallet } from '../context/WalletContext';
+import PinGate from './PinGate';
 import { apiPost } from '../services/api';
 
-export default function BuyUsdt({ colors, initialAmount }) {
+const PIN_CODES = ['PIN_INVALID', 'PIN_LOCKED', 'PIN_NOT_SET', 'PIN_REQUIRED'];
+const CHIPS = [1500, 5000, 10000, 20000];
+const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+export default function BuyUsdt({ initialAmount }) {
+  const { colors } = useTheme();
+  const { portfolio, adjustNgnBalance } = useWallet();
+  const balance = Number(portfolio.ngnBalance || 0);
   const [open, setOpen] = useState(false);
+  const [stage, setStage] = useState('amount');
   const [amount, setAmount] = useState('');
   const [price, setPrice] = useState(null);
-  const [order, setOrder] = useState(null);
-  const [state, setState] = useState('');
+  const [orderId, setOrderId] = useState('');
+  const [state, setState] = useState('waiting');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [pin, setPin] = useState('');
-  const [askPin, setAskPin] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [gate, setGate] = useState(false);
+  const [pinErr, setPinErr] = useState('');
   const [keyboard, setKeyboard] = useState(0);
 
   useEffect(() => {
@@ -21,84 +33,166 @@ export default function BuyUsdt({ colors, initialAmount }) {
     return () => { show.remove(); hide.remove(); };
   }, []);
 
-  const call = async (path, body, done) => {
+  useEffect(() => {
+    if (stage !== 'progress' || !orderId || state === 'completed') return undefined;
+    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => setState(r.status)).catch(() => {}); }, 5000);
+    return () => clearInterval(t);
+  }, [stage, orderId, state]);
+
+  const total = price ? price.amountNgn + price.sendFee : 0;
+  const short = price ? total > balance : false;
+
+  const reset = () => { setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
+  const start = () => {
+    if (stage === 'progress' && state === 'completed') reset();
+    else if (stage === 'amount' && initialAmount) setAmount(initialAmount);
+    setOpen(true);
+  };
+
+  const review = async () => {
+    Keyboard.dismiss();
     setBusy(true);
     setErr('');
-    try { done(await apiPost(path, body)); } catch (e) { setErr((e && (e.message || e.code)) || 'Please try again.'); }
+    try {
+      const p = await apiPost('/buy-usdt/quote', { amountNgn: Number(amount) });
+      setPrice(p);
+      setOrderId('');
+      setStage('review');
+    } catch (e) { setErr((e && (e.message || e.code)) || 'Please try again.'); }
     setBusy(false);
   };
 
-  useEffect(() => {
-    if (!order) return undefined;
-    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: order.orderId }).then((r) => setState(r.status)).catch(() => {}); }, 8000);
-    return () => clearInterval(t);
-  }, [order]);
+  const pay = async (pin) => {
+    setBusy(true);
+    setPinErr('');
+    setErr('');
+    try {
+      let id = orderId;
+      if (!id) {
+        const o = await apiPost('/buy-usdt/create', { amountNgn: price.amountNgn });
+        id = o.orderId;
+        setOrderId(id);
+      }
+      await apiPost('/buy-usdt/pay-from-balance', { orderId: id, pin: pin });
+      if (adjustNgnBalance) adjustNgnBalance(-total);
+      setState('waiting');
+      setStage('progress');
+      setGate(false);
+    } catch (e) {
+      const c = (e && (e.code || e.message)) || '';
+      if (PIN_CODES.indexOf(c) >= 0) setPinErr(c);
+      else {
+        setGate(false);
+        setOrderId('');
+        setErr(c || 'Payment failed. Please try again.');
+      }
+    }
+    setBusy(false);
+  };
 
-  const text = { color: '#111827', fontSize: 15, marginTop: 8 };
-  const dim = { color: '#6b7280', fontSize: 13, marginTop: 14 };
-  const button = (label, onPress) => (
-    <Pressable disabled={busy} onPress={onPress} style={{ backgroundColor: colors.violet, borderRadius: 16, padding: 15, alignItems: 'center', marginTop: 16, opacity: busy ? 0.6 : 1 }}>
-      {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>{label}</Text>}
+  const s = {
+    label: { color: colors.textSecondary, fontSize: 13 },
+    value: { color: colors.textPrimary, fontSize: 14, fontWeight: '700', flexShrink: 1, textAlign: 'right', marginLeft: 12 },
+    card: { borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 6, marginTop: 14 },
+    title: { color: colors.textPrimary, fontSize: 19, fontWeight: '800' },
+  };
+  const row = (label, value, last) => (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.border }}>
+      <Text style={s.label}>{label}</Text>
+      <Text style={s.value}>{value}</Text>
+    </View>
+  );
+  const button = (label, onPress, disabled) => (
+    <Pressable disabled={busy || disabled} onPress={onPress} style={({ pressed }) => [{ marginTop: 18, borderRadius: 18, overflow: 'hidden', opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }]}>
+      <LinearGradient colors={['#8b5cf6', '#5b21b6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ paddingVertical: 17, alignItems: 'center' }}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800' }}>{label}</Text>}
+      </LinearGradient>
     </Pressable>
   );
-  const note = state === 'completed' ? 'Payment received. Your USDT is on the way to your BNB Chain wallet.'
-    : state === 'processing' ? 'Payment received, processing...'
-    : state === 'review' ? 'This purchase is being reviewed. Support will help you.'
-    : 'Waiting for your transfer. This updates by itself.';
+  const hero = (top, big, bottom) => (
+    <LinearGradient colors={['#2a1260', '#5b21b6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: 24, padding: 22, alignItems: 'center', marginTop: 16 }}>
+      <Text style={{ color: 'rgba(255,255,255,0.7)', fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>{top}</Text>
+      <Text style={{ color: '#fff', fontSize: 34, fontWeight: '900', marginTop: 8 }} numberOfLines={1} adjustsFontSizeToFit>{big}</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 6 }}>{bottom}</Text>
+    </LinearGradient>
+  );
+  const step = (done, active, label) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11 }}>
+      <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? '#16a34a' : 'transparent', borderWidth: done ? 0 : 2, borderColor: active ? colors.violet : colors.border }}>
+        {done ? <Feather name="check" size={16} color="#fff" /> : active ? <ActivityIndicator size="small" color={colors.violet} /> : null}
+      </View>
+      <Text style={{ color: done || active ? colors.textPrimary : colors.textSecondary, fontSize: 14, fontWeight: done || active ? '700' : '500', marginLeft: 12, flex: 1 }}>{label}</Text>
+    </View>
+  );
 
+  const done = state === 'completed';
   return (
     <View>
-      {button('Buy USDT by bank transfer', () => { setAmount(initialAmount || amount); setOpen(true); })}
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', paddingBottom: keyboard }}>
-          <ScrollView style={{ maxHeight: '85%', flexGrow: 0, backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28 }} contentContainerStyle={{ padding: 22, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-            <Text style={{ color: '#111827', fontSize: 20, fontWeight: '800' }}>Buy USDT (BNB Chain)</Text>
-            {!order ? (
+      {button('Pay from UB3 Pay balance', start)}
+      <Modal visible={open && !gate} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(10,4,30,0.6)', justifyContent: 'flex-end', paddingBottom: keyboard }}>
+          <ScrollView style={{ maxHeight: '90%', flexGrow: 0, backgroundColor: colors.bgCard, borderTopLeftRadius: 30, borderTopRightRadius: 30 }} contentContainerStyle={{ padding: 22, paddingBottom: 34 }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              {stage === 'review' ? (
+                <Pressable onPress={() => { setStage('amount'); setErr(''); }} hitSlop={12}><Feather name="arrow-left" size={22} color={colors.textPrimary} /></Pressable>
+              ) : <View style={{ width: 22 }} />}
+              <Text style={s.title}>{stage === 'review' ? 'Confirm purchase' : stage === 'progress' ? (done ? 'Purchase complete' : 'Processing') : 'Buy USDT'}</Text>
+              <Pressable onPress={() => setOpen(false)} hitSlop={12}><Feather name="x" size={22} color={colors.textSecondary} /></Pressable>
+            </View>
+
+            {stage === 'amount' ? (
               <View>
-                <Text style={dim}>Amount in Naira</Text>
-                <TextInput value={amount} onChangeText={(v) => { setAmount(v.replace(/[^0-9]/g, '')); setPrice(null); }} keyboardType="number-pad" placeholder="1500" placeholderTextColor="#9ca3af"
-                  style={{ borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 14, padding: 14, fontSize: 22, color: '#111827', marginTop: 6 }} />
-                {price ? (
-                  <View>
-                    <Text style={text}>You get about {price.usdt} USDT</Text>
-                    <Text style={text}>Rate: NGN {price.ngnPerUsd} per $1</Text>
-                    <Text style={text}>Fee: {price.feeLabel}</Text>
-                  </View>
-                ) : null}
-                {price ? button('Get account number', () => call('/buy-usdt/create', { amountNgn: Number(amount) }, (r) => { setState('waiting'); setPaid(false); setAskPin(false); setPin(''); setOrder(r); }))
-                  : button('See price', () => call('/buy-usdt/quote', { amountNgn: Number(amount) }, setPrice))}
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 26 }}>
+                  <Text style={{ color: colors.textSecondary, fontSize: 30, fontWeight: '700', marginRight: 6 }}>{'\u20A6'}</Text>
+                  <TextInput value={amount} onChangeText={(v) => { setAmount(v.replace(/[^0-9]/g, '')); setErr(''); }} keyboardType="number-pad" placeholder="1500" placeholderTextColor={colors.textSecondary}
+                    style={{ fontSize: 46, fontWeight: '900', color: colors.textPrimary, minWidth: 110, textAlign: 'center', padding: 0 }} />
+                </View>
+                <Text style={[s.label, { textAlign: 'center', marginTop: 8 }]}>Balance: {naira(balance)}</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 }}>
+                  {CHIPS.map((c) => (
+                    <Pressable key={c} onPress={() => { setAmount(String(c)); setErr(''); }} style={{ flex: 1, marginHorizontal: 3, paddingVertical: 10, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: amount === String(c) ? colors.violet : colors.border, backgroundColor: amount === String(c) ? colors.violet : 'transparent' }}>
+                      <Text style={{ color: amount === String(c) ? '#fff' : colors.textPrimary, fontSize: 12, fontWeight: '700' }}>{naira(c)}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {button('Continue', review, !amount)}
               </View>
-            ) : (
+            ) : null}
+
+            {stage === 'review' && price ? (
               <View>
-                <Text style={dim}>Send exactly, one time only</Text>
-                <Text selectable style={{ color: '#111827', fontSize: 28, fontWeight: '800' }}>NGN {order.payNgn}</Text>
-                <Text style={dim}>Bank</Text>
-                <Text selectable style={text}>{order.bankName}</Text>
-                <Text style={dim}>Account number</Text>
-                <Text selectable style={{ color: '#111827', fontSize: 26, fontWeight: '800' }}>{order.accountNumber}</Text>
-                <Text style={dim}>Account name</Text>
-                <Text selectable style={text}>{order.accountName}</Text>
-                <Text style={[text, { color: colors.violet, marginTop: 18 }]}>{paid && state === 'waiting' ? 'Paid from your balance. Waiting for confirmation, do not send again.' : note}</Text>
-                {!paid && state === 'waiting' && order.balanceFee !== null && order.balanceFee !== undefined ? (
-                  <View>
-                    {askPin ? (
-                      <View>
-                        <Text style={dim}>NGN {order.payNgn} + NGN {order.balanceFee} fee. Enter your PIN.</Text>
-                        <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" secureTextEntry maxLength={6}
-                          style={{ borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 14, padding: 14, fontSize: 22, color: '#111827', marginTop: 6 }} />
-                        {button('Confirm payment', () => call('/buy-usdt/pay-from-balance', { orderId: order.orderId, pin: pin }, () => { setPaid(true); setAskPin(false); setPin(''); }))}
-                      </View>
-                    ) : button('Pay from my UB3 Pay balance', () => setAskPin(true))}
-                  </View>
-                ) : null}
-                {state === 'completed' ? button('Buy again', () => { setOrder(null); setPrice(null); setAmount(''); }) : null}
+                {hero('YOU GET', price.usdt + ' USDT', 'on BNB Chain')}
+                <View style={s.card}>
+                  {row('Rate', '$1 = ' + naira(price.ngnPerUsd))}
+                  {row('Amount', naira(price.amountNgn))}
+                  {row('Fees (included)', price.feeLabel.replace(/NGN /g, '\u20A6'))}
+                  {row('Transfer fee', naira(price.sendFee))}
+                  {row('Total from balance', naira(total), true)}
+                </View>
+                <Text style={[s.label, { textAlign: 'center', marginTop: 12, color: short ? '#ef4444' : colors.textSecondary }]}>{short ? 'Not enough balance. You have ' + naira(balance) : 'Balance: ' + naira(balance)}</Text>
+                {button('Pay from UB3 Pay balance', () => { setPinErr(''); setErr(''); setGate(true); }, short)}
               </View>
-            )}
-            {err ? <Text style={[text, { color: '#dc2626' }]}>{err}</Text> : null}
-            <Pressable onPress={() => setOpen(false)} style={{ alignItems: 'center', marginTop: 16 }}><Text style={{ color: '#6b7280', fontSize: 14 }}>Close</Text></Pressable>
+            ) : null}
+
+            {stage === 'progress' && price ? (
+              <View>
+                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', price.usdt + ' USDT', naira(total) + ' paid from your balance')}
+                <View style={[s.card, { paddingVertical: 8 }]}>
+                  {step(true, false, 'Paid from your UB3 Pay balance')}
+                  {step(state === 'processing' || done, state === 'waiting', 'Confirming payment')}
+                  {step(done, state === 'processing', 'Sending USDT to your BNB Chain wallet')}
+                </View>
+                {state === 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>This purchase is being reviewed. Support will help you.</Text> : null}
+                {!done && state !== 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}
+                {button(done ? 'Done' : 'Close', () => { setOpen(false); if (done) reset(); })}
+              </View>
+            ) : null}
+
+            {err ? <Text style={{ color: '#ef4444', fontSize: 13, textAlign: 'center', marginTop: 12 }}>{err}</Text> : null}
           </ScrollView>
         </View>
       </Modal>
+      <PinGate visible={gate} busy={busy} errorCode={pinErr} onSubmit={pay} onCancel={() => setGate(false)} />
     </View>
   );
 }
