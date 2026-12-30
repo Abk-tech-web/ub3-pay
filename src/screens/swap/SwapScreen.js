@@ -12,6 +12,7 @@ import * as swapService from '../../services/swapService';
 import { formatNgn, formatCrypto } from '../../utils/formatters';
 import { isPositiveAmount } from '../../utils/validators';
 import TokenIcon from '../../components/TokenIcon';
+import BuyUsdt from '../../components/BuyUsdt';
 import AssetPickerModal from '../../components/AssetPickerModal';
 import { INK } from '../../components/dex/kit';
 import { Drift, PulseDot } from '../../components/dex/live';
@@ -166,7 +167,7 @@ export default function SwapScreen({ navigation, route }) {
   const receiveText = isCryptoToCrypto ? (c2cOk && quote ? formatCrypto(quote.toAmount, buySymbol) : '-') : quote ? (isNgnToCrypto ? formatCrypto(quote.amountCrypto, buySymbol) : formatNgn(quote.amountNgn)) : '0.00';
   const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included') : quote && !isCryptoToCrypto
     ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included'
-    : 'Live P2P rate \u00B7 1% fee included';
+    : 'Live rate \u00B7 fee included';
   const canContinue = !ngnPair && !needStable && !!quote && (!isCryptoToCrypto || c2cOk);
 
   return (
@@ -289,12 +290,12 @@ export default function SwapScreen({ navigation, route }) {
             </View>
           ) : null}
 
-          {ngnPair ? (
+          {ngnPair ? (buySymbol === 'USDT' ? <BuyUsdt colors={colors} initialAmount={amount.replace(/[^0-9]/g, '')} /> : (
             <View style={styles.comingSoon}>
-              <Feather name="clock" size={16} color="#f59e0b" />
-              <Text style={styles.comingSoonText}>Buying crypto with Naira is coming soon.</Text>
+              <Feather name="info" size={16} color="#f59e0b" />
+              <Text style={styles.comingSoonText}>Choose USDT to buy with Naira.</Text>
             </View>
-          ) : null}
+          )) : null}
 
           {quote && c2cOk ? (
             <View style={styles.summary}>
