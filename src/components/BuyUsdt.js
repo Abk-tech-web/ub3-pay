@@ -71,7 +71,7 @@ export default function BuyUsdt({ initialAmount }) {
         { label: 'Paid', value: naira(total) },
         { label: 'Receiving', value: 'About ' + price.usdt + ' USDT' },
         { label: 'Network', value: 'BNB Chain' },
-        { label: 'Fees', value: price.feeLabel.replace(/NGN /g, '\u20A6') + ' + ' + naira(price.sendFee) + ' transfer' },
+        { label: 'Fees', value: price.feeLabel.replace(/NGN /g, '\u20A6') },
       ],
       date: new Date().toISOString(),
       status: 'success',
@@ -213,7 +213,6 @@ export default function BuyUsdt({ initialAmount }) {
                   {row('Rate', '$1 = ' + naira(price.ngnPerUsd))}
                   {row('Amount', naira(price.amountNgn))}
                   {row('Fees (included)', price.feeLabel.replace(/NGN /g, '\u20A6'))}
-                  {row('Transfer fee', naira(price.sendFee))}
                   {row('Total from balance', naira(total), true)}
                 </View>
                 <Text style={[s.label, { textAlign: 'center', marginTop: 12, color: short ? '#ef4444' : colors.textSecondary }]}>{short ? 'Not enough balance. You have ' + naira(balance) : 'Balance: ' + naira(balance)}</Text>
