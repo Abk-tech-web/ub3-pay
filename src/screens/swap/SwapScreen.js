@@ -201,7 +201,7 @@ export default function SwapScreen({ navigation, route }) {
           </View>
           <View style={styles.ratePill}>
             <PulseDot color="#34D399" size={5} />
-            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Buying with Naira is coming soon' : needStable ? 'Swap to USDT first' : rateText}</Text>
+            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Buy USDT with Naira' : needStable ? 'Swap to USDT first' : rateText}</Text>
           </View>
         </LinearGradient>
 

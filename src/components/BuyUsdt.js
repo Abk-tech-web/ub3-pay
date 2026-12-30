@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator } from 'react-native';
+import { Keyboard, View, Text, TextInput, Pressable, Modal, ScrollView, ActivityIndicator } from 'react-native';
 import { apiPost } from '../services/api';
 
 export default function BuyUsdt({ colors, initialAmount }) {
@@ -10,6 +10,16 @@ export default function BuyUsdt({ colors, initialAmount }) {
   const [state, setState] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [pin, setPin] = useState('');
+  const [askPin, setAskPin] = useState(false);
+  const [paid, setPaid] = useState(false);
+  const [keyboard, setKeyboard] = useState(0);
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   const call = async (path, body, done) => {
     setBusy(true);
@@ -40,13 +50,13 @@ export default function BuyUsdt({ colors, initialAmount }) {
     <View>
       {button('Buy USDT by bank transfer', () => { setAmount(initialAmount || amount); setOpen(true); })}
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end', paddingBottom: keyboard }}>
           <ScrollView style={{ maxHeight: '85%', flexGrow: 0, backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28 }} contentContainerStyle={{ padding: 22, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
             <Text style={{ color: '#111827', fontSize: 20, fontWeight: '800' }}>Buy USDT (BNB Chain)</Text>
             {!order ? (
               <View>
                 <Text style={dim}>Amount in Naira</Text>
-                <TextInput value={amount} onChangeText={(v) => { setAmount(v.replace(/[^0-9]/g, '')); setPrice(null); }} keyboardType="number-pad" placeholder="5000" placeholderTextColor="#9ca3af"
+                <TextInput value={amount} onChangeText={(v) => { setAmount(v.replace(/[^0-9]/g, '')); setPrice(null); }} keyboardType="number-pad" placeholder="1500" placeholderTextColor="#9ca3af"
                   style={{ borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 14, padding: 14, fontSize: 22, color: '#111827', marginTop: 6 }} />
                 {price ? (
                   <View>
@@ -55,7 +65,7 @@ export default function BuyUsdt({ colors, initialAmount }) {
                     <Text style={text}>Fee: {price.feeLabel}</Text>
                   </View>
                 ) : null}
-                {price ? button('Get account number', () => call('/buy-usdt/create', { amountNgn: Number(amount) }, (r) => { setState('waiting'); setOrder(r); }))
+                {price ? button('Get account number', () => call('/buy-usdt/create', { amountNgn: Number(amount) }, (r) => { setState('waiting'); setPaid(false); setAskPin(false); setPin(''); setOrder(r); }))
                   : button('See price', () => call('/buy-usdt/quote', { amountNgn: Number(amount) }, setPrice))}
               </View>
             ) : (
@@ -68,7 +78,19 @@ export default function BuyUsdt({ colors, initialAmount }) {
                 <Text selectable style={{ color: '#111827', fontSize: 26, fontWeight: '800' }}>{order.accountNumber}</Text>
                 <Text style={dim}>Account name</Text>
                 <Text selectable style={text}>{order.accountName}</Text>
-                <Text style={[text, { color: colors.violet, marginTop: 18 }]}>{note}</Text>
+                <Text style={[text, { color: colors.violet, marginTop: 18 }]}>{paid && state === 'waiting' ? 'Paid from your balance. Waiting for confirmation, do not send again.' : note}</Text>
+                {!paid && state === 'waiting' && order.balanceFee !== null && order.balanceFee !== undefined ? (
+                  <View>
+                    {askPin ? (
+                      <View>
+                        <Text style={dim}>NGN {order.payNgn} + NGN {order.balanceFee} fee. Enter your PIN.</Text>
+                        <TextInput value={pin} onChangeText={(v) => setPin(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" secureTextEntry maxLength={6}
+                          style={{ borderWidth: 1, borderColor: '#e5e7eb', borderRadius: 14, padding: 14, fontSize: 22, color: '#111827', marginTop: 6 }} />
+                        {button('Confirm payment', () => call('/buy-usdt/pay-from-balance', { orderId: order.orderId, pin: pin }, () => { setPaid(true); setAskPin(false); setPin(''); }))}
+                      </View>
+                    ) : button('Pay from my UB3 Pay balance', () => setAskPin(true))}
+                  </View>
+                ) : null}
                 {state === 'completed' ? button('Buy again', () => { setOrder(null); setPrice(null); setAmount(''); }) : null}
               </View>
             )}
