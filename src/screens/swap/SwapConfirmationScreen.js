@@ -22,7 +22,7 @@ function c2cMessage(c) {
   if (c === 'quote_used') return 'This quote was already used. Go back and get a new quote.';
   if (c === 'insufficient_balance') return 'Not enough balance. Keep a little extra for network fees.';
   if (c === 'no_liquidity') return 'Not enough liquidity right now. Please try a smaller amount or try again later.';
-  if (c === 'insufficient_gas') return 'You need a little SOL (Solana) or ETH (Base) in your wallet to pay the network fee for this swap.';
+  if (c === 'insufficient_gas') return 'You need a little SOL (Solana), BNB (BNB Chain) or ETH (Base) in your wallet to pay the network fee for this swap.';
   if (c === 'swap_in_progress') return 'A swap is already in progress. Please wait a moment.';
   if (c === 'rate_unavailable') return 'Naira selling is paused right now. Please try again later.';
   if (c === 'daily_limit_exceeded') return 'You have reached the daily limit for selling to Naira.';
@@ -86,8 +86,8 @@ export default function SwapConfirmationScreen({ route, navigation }) {
           topRightIcon: 'swap-horizontal-outline',
           rows: [
             { label: 'Type', value: 'Crypto Swap' },
-            { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
-            { label: 'Receiving', value: formatCrypto(quote.toAmount, quote.toSymbol) + ' ' + quote.toSymbol },
+            { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) },
+            { label: 'Receiving', value: formatCrypto(quote.toAmount, quote.toSymbol) },
             { label: 'Fee', value: (quote.feeLabel || (quote.feePct + '%')) + ' (included)' },
             { label: 'Status', value: 'Submitted. Confirming on the network' },
           ],
@@ -110,7 +110,7 @@ export default function SwapConfirmationScreen({ route, navigation }) {
         topRightIcon: 'swap-horizontal-outline',
         rows: [
           { label: 'Type', value: 'Crypto Swap' },
-          { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) + ' ' + quote.fromSymbol },
+          { label: 'Sold', value: formatCrypto(quote.fromAmount, quote.fromSymbol) },
           { label: 'Received', value: quote.ngn ? formatNgn(quote.toAmount) : formatCrypto(quote.toAmount, quote.toSymbol) },
           { label: 'Fee', value: (quote.feeLabel || (quote.feePct + '%')) + ' (included)' },
         ],
@@ -174,8 +174,8 @@ export default function SwapConfirmationScreen({ route, navigation }) {
                 topRightIcon: 'swap-horizontal-outline',
                 rows: [
                   { label: 'Type', value: 'Crypto Swap' },
-                  { label: 'Sold', value: isNgnOut ? formatCrypto(amount, symbol) + ' ' + symbol : formatNgn(amount) + ' NGN' },
-                  { label: 'Received', value: isNgnOut ? formatNgn(quote?.amountNgn) + ' NGN' : formatCrypto(quote?.amountCrypto, symbol) + ' ' + symbol },
+                  { label: 'Sold', value: isNgnOut ? formatCrypto(amount, symbol) : formatNgn(amount) + ' NGN' },
+                  { label: 'Received', value: isNgnOut ? formatNgn(quote?.amountNgn) + ' NGN' : formatCrypto(quote?.amountCrypto, symbol) },
                 ],
               });
             }}

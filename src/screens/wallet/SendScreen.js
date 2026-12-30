@@ -94,7 +94,8 @@ export default function SendScreen({ route, navigation }) {
   const insufficientMsg = 'Insufficient balance. You have ' + availText + ' ' + symbol + ', but the amount plus ' + (isUb3Id ? 'the network reserve' : 'the service fee') + ' needs about ' + trim(needed, 6) + ' ' + symbol + '.';
   const onMax = () => {
     if (available === null) return;
-    const raw = Math.max(0, available - serviceFee - (FEE_RESERVE[symbol] || 0));
+    const maxFee = isUb3Id || !usdRate ? 0 : tierFeeUsd(available * usdRate) / usdRate;
+    const raw = Math.max(0, available - maxFee - (FEE_RESERVE[symbol] || 0));
     const floored = Math.floor(raw * 1e8) / 1e8;
     setAmount(trim(floored, 8));
     setIsMax(true);
@@ -331,7 +332,7 @@ export default function SendScreen({ route, navigation }) {
 
           <Reveal index={2} style={styles.card}>
             <View style={styles.feeRow}>
-              <Text style={styles.feeLabel}>{isUb3Id ? 'Service fee' : 'Service fee (1%, min $0.10)'}</Text>
+              <Text style={styles.feeLabel}>{isUb3Id ? 'Service fee' : 'Service fee'}</Text>
               <Text style={[styles.feeValue, isUb3Id && { color: '#22C55E' }]}>{serviceFeeText}</Text>
             </View>
             <View style={styles.feeDivider} />
@@ -367,7 +368,7 @@ export default function SendScreen({ route, navigation }) {
           { label: 'To', value: ub3Recipient ? (ub3Recipient.name + ' (' + ub3Recipient.id + ')') : truncateAddress(address) },
           { label: 'Amount', value: amount + ' ' + symbol },
           { label: 'Network fee', value: fee ? formatUsd(fee.networkFeeUsd) : '...' },
-          { label: ub3Recipient ? 'Service fee' : 'Service fee (1%, min $0.10)', value: ub3Recipient ? 'Free' : (serviceFee ? formatUsd(serviceFee * usdRate) : '...') },
+          { label: ub3Recipient ? 'Service fee' : 'Service fee', value: ub3Recipient ? 'Free' : (serviceFee ? formatUsd(serviceFee * usdRate) : '...') },
           { label: 'Total from your balance', value: usdRate ? trim(Number(amount) + (ub3Recipient ? 0 : serviceFee), 8) + ' ' + symbol : '...' },
           { label: 'Total fee', value: fee && usdRate ? formatUsd(fee.networkFeeUsd + (ub3Recipient ? 0 : serviceFee) * usdRate) : '...' },
         ]}

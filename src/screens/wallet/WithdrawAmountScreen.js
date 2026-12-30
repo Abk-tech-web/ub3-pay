@@ -6,19 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { spacing } from '../../config/theme';
 import PrimaryButton from '../../components/PrimaryButton';
 import { useWallet } from '../../context/WalletContext';
-
-const withdrawFee = (n) => (n < 20000 ? 30 : 10 * Math.floor(n / 10000) + 10);
-function maxWithdrawable(bal) {
-  const b = Number(bal) || 0;
-  let best = 0;
-  const first = b - withdrawFee(b);
-  const cands = [first, b - withdrawFee(Math.max(0, first))];
-  cands.forEach((c) => {
-    const a = Math.floor(c * 100) / 100;
-    if (a > best && a + withdrawFee(a) <= b + 1e-9) best = a;
-  });
-  return best;
-}
+import { withdrawFee, maxWithdrawable, useWithdrawFee } from '../../utils/withdrawFee';
 
 function Reveal({ delay = 0, children, style }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -38,6 +26,7 @@ export default function WithdrawAmountScreen({ navigation, route }) {
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const { bank, accountNumber, accountName } = route.params;
+  useWithdrawFee();
   const { portfolio } = useWallet();
   const ngnBalance = portfolio.ngnBalance;
   const [amount, setAmount] = useState('');

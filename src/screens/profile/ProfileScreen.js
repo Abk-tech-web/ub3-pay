@@ -107,14 +107,14 @@ export default function ProfileScreen({ navigation }) {
     Alert.alert('Profile photo', 'Add a photo so people recognise you.', buttons);
   };
 
-  const verified = !!(user && user.bvnVerified === true);
+  const verified = !!(user && user.bvnVerified === true && user.accountNumber);
   const fullName = [user && user.firstName, user && user.lastName].filter(Boolean).join(' ');
   const email = (user && user.email) || '';
   const title = fullName || email || 'UB3 Pay User';
   const letter = (fullName || email || 'U').charAt(0).toUpperCase();
   const avatarColor = getAvatarColor(user && user.uid);
   const acctNo = user && user.accountNumber ? String(user.accountNumber) : '';
-  const acctText = acctNo ? '\u2022\u2022\u2022\u2022 ' + acctNo.slice(-4) : (verified ? 'Setting up' : 'Not set');
+  const acctText = acctNo ? '\u2022\u2022\u2022\u2022 ' + acctNo.slice(-4) : (verified ? 'Get new one' : 'Not set');
 
   const copyId = async () => {
     if (!ub3Id) return;
@@ -201,7 +201,7 @@ export default function ProfileScreen({ navigation }) {
                 <View style={styles.groupCard}>
                   {sec.rows.map((r, i) => {
                     const sub = r.key === 'VerifyBvn'
-                      ? (verified ? 'Your BVN is verified' : 'Required for withdrawals, airtime and data')
+                      ? (verified ? (acctNo ? 'Your BVN is verified' : 'Get your new account number') : 'Required for withdrawals, airtime and data')
                       : r.sub;
                     return (
                       <View key={r.key + (r.params ? '-r' : '')}>

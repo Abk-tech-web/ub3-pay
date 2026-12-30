@@ -7,6 +7,7 @@ import { spacing } from '../../config/theme';
 import { useWallet } from '../../context/WalletContext';
 import { useAuth } from '../../context/AuthContext';
 import { withdrawFunds } from '../../services/walletService';
+import { withdrawFee, useWithdrawFee } from '../../utils/withdrawFee';
 import PinGate from '../../components/PinGate';
 import ProcessingOverlay from '../../components/ProcessingOverlay';
 
@@ -19,7 +20,6 @@ function genSessionId() {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const withdrawFee = (n) => (n < 20000 ? 30 : 10 * Math.floor(n / 10000) + 10);
 
 const money = (n) => Number(n).toLocaleString('en-NG', { minimumFractionDigits: 2 });
 
@@ -56,6 +56,7 @@ export default function ConfirmPinScreen({ navigation, route }) {
   const [pinErrCode, setPinErrCode] = useState('');
   const [phase, setPhase] = useState('idle');
 
+  useWithdrawFee();
   const fee = withdrawFee(Number(amount));
   const receive = Number(amount);
   const total = Number(amount) + fee;

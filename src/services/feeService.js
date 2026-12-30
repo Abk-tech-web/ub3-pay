@@ -24,7 +24,12 @@ export function getMarginUsd() {
 
 // Tiered service fee by USD value of the transaction (mirrors backend services/sendSplService.js tierFeeUsd)
 export function tierFeeUsd(usdValue) {
-  return Math.max(0.10, Math.round(Number(usdValue) || 0) / 100);
+  const v = Number(usdValue) || 0;
+  if (v < 1) return 0.10;
+  if (v < 10) return 0.30;
+  if (v < 50) return 0.50;
+  if (v <= 100) return 1;
+  return Math.min(3, Math.round(v * 1.5) / 100);
 }
 
 export async function estimateWithdrawalFee(chainId) {

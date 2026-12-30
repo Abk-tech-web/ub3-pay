@@ -17,7 +17,7 @@ export default function BalanceCard({ totalUsd, totalNgn, totalPnl24hUsd = 0, st
   const { user } = useAuth();
   const [hidden, setHidden] = useState(false);
   const [tab, setTab] = useState('account');
-  const account = user && user.accountNumber ? { accountNumber: user.accountNumber, bankName: user.accountBank } : null;
+  const account = user && user.accountNumber ? { accountNumber: user.accountNumber, bankName: user.accountBank, accountName: user.accountName || [user.firstName, user.lastName].filter(Boolean).join(' ') } : null;
   const [copied, setCopied] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const shimmer = useRef(new Animated.Value(0)).current;
@@ -79,7 +79,10 @@ export default function BalanceCard({ totalUsd, totalNgn, totalPnl24hUsd = 0, st
 
   const handleCopy = async () => {
     const value = tab === 'account' ? (account && account.accountNumber) : ub3Id;
-    if (!value) return;
+    if (!value) {
+      if (tab === 'account' && navigation) navigation.navigate('VerifyBvn');
+      return;
+    }
     await Clipboard.setStringAsync(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
@@ -87,7 +90,7 @@ export default function BalanceCard({ totalUsd, totalNgn, totalPnl24hUsd = 0, st
 
   const dots = '\u2022\u2022\u2022\u2022\u2022\u2022';
   const acctText = tab === 'account'
-    ? (account ? account.accountNumber + ' \u00b7 ' + account.bankName : (user && user.bvnVerified ? 'Account setup pending' : 'Verify your BVN'))
+    ? (account ? account.accountNumber + ' \u00b7 ' + account.bankName : (user && user.bvnVerified ? 'Verify BVN for new account' : 'Verify your BVN'))
     : prettyId(ub3Id);
 
   return (
@@ -175,7 +178,11 @@ export default function BalanceCard({ totalUsd, totalNgn, totalPnl24hUsd = 0, st
               </Pressable>
             </View>
             <Pressable style={styles.acctValueRow} onPress={handleCopy} hitSlop={8}>
-              <Text style={styles.acctValue} numberOfLines={1}>{acctText}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.acctValue} numberOfLines={1} adjustsFontSizeToFit>{tab === 'account' && account ? account.accountNumber : acctText}</Text>
+                {tab === 'account' && account && account.accountName ? <Text style={styles.acctName}>{account.accountName}</Text> : null}
+                {tab === 'account' && account && account.bankName ? <Text style={styles.acctBank}>{account.bankName}</Text> : null}
+              </View>
               <View style={styles.copyChip}>
                 <Feather name={copied ? 'check' : 'copy'} size={13} color="#fff" />
               </View>
@@ -221,5 +228,7 @@ const styles = StyleSheet.create({
   acctTabText: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '800' },
   acctValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   acctValue: { color: '#fff', fontSize: 15, fontWeight: '700', letterSpacing: 1, flexShrink: 1 },
+  acctName: { color: '#fff', fontSize: 13, fontWeight: '700', marginTop: 4 },
+  acctBank: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600', marginTop: 2 },
   copyChip: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' },
 });

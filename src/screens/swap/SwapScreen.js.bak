@@ -178,6 +178,14 @@ export default function SwapScreen({ navigation, route }) {
         <LinearGradient colors={INK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 14 }]}>
           <Drift style={{ position: 'absolute', top: -110, right: -80 }}><Glow id="swapHero" size={300} color="#A78BFA" opacity={0.42} /></Drift>
           <Drift from={1} range={14} duration={8200} style={{ position: 'absolute', bottom: -130, left: -100 }}><Glow id="swapHero2" size={280} color="#38BDF8" opacity={0.2} /></Drift>
+          <Pressable
+            onPress={() => navigation.navigate('SwapRates')}
+            hitSlop={10}
+            style={({ pressed }) => [{ position: 'absolute', top: insets.top + 18, right: 20, zIndex: 5, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.28)', borderWidth: 1, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 }, pressed && { opacity: 0.8 }]}
+          >
+            <Feather name="trending-up" size={15} color="#fff" />
+            <Text style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>Rates</Text>
+          </Pressable>
           <View style={styles.heroTop}>
             <View style={styles.headerBadge}>
               <Feather name="repeat" size={20} color="#fff" />

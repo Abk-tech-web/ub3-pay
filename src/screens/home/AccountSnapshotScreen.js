@@ -40,7 +40,7 @@ export default function AccountSnapshotScreen({ navigation }) {
   const [copied, setCopied] = useState(false);
   const [lim, setLim] = useState(null);
 
-  const kycKey = user && user.bvnVerified && user.accountNumber ? 'approved' : user && user.bvnVerified ? 'pending' : 'unverified';
+  const kycKey = user && user.bvnVerified && user.accountNumber ? 'approved' : 'unverified';
   const kyc = KYC_META[kycKey];
   const fullName = [user && user.firstName, user && user.lastName].filter(Boolean).join(' ');
   const displayName = fullName || (user && user.email) || 'UB3 Pay User';
@@ -171,7 +171,7 @@ export default function AccountSnapshotScreen({ navigation }) {
               <Feather name="info" size={16} color="#f59e0b" />
               <Text style={styles.hintText}>
                 {kycKey === 'pending'
-                  ? 'Your BVN is verified. Naira account setup is in progress.'
+                  ? 'Your BVN is verified. Open the Naira tab to get your new account number.'
                   : 'Verify your BVN to unlock withdrawals, airtime, and data.'}
               </Text>
             </Reveal>

@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, TextInput, FlatList, Pressable, Modal, Image,
-  KeyboardAvoidingView, Platform, Animated, ScrollView,
+  KeyboardAvoidingView, Platform, Animated, ScrollView, Linking,
 } from 'react-native';
 import ActivityIndicator from '../../components/UB3Loader';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -86,7 +86,6 @@ export default function VerifyBvnScreen({ navigation }) {
   const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
   const [stateName, setStateName] = useState('');
-  const [postal, setPostal] = useState('');
 
   const [banks, setBanks] = useState([]);
   const [loadingBanks, setLoadingBanks] = useState(true);
@@ -103,6 +102,19 @@ export default function VerifyBvnScreen({ navigation }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [phase, setPhase] = useState(null);
+  const [selfie, setSelfie] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [selfieNote, setSelfieNote] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  const verified = !!(user && user.bvnVerified && user.accountNumber);
+
+  useEffect(() => {
+    if (verified) return;
+    apiGet('/kyc/daya/status').then((out) => {
+      if (out.status === 'waiting') setWaiting(true);
+      else if (out.status === 'created' || out.status === 'exists') refreshBvnStatus();
+    }).catch(() => {});
+  }, []);
 
   const pop = useRef(new Animated.Value(0.6)).current;
   const progress = useRef(new Animated.Value(0)).current;
@@ -171,7 +183,7 @@ export default function VerifyBvnScreen({ navigation }) {
   const stepOk = [
     firstName.trim().length >= 2 && lastName.trim().length >= 2 && bvn.length === 11,
     !!selectedBank && accountNumber.length === 10 && !!resolvedName && !resolving,
-    street.trim().length >= 5 && city.trim().length >= 2 && stateName.trim().length >= 2 && postal.length === 6,
+    street.trim().length >= 5 && city.trim().length >= 2 && stateName.trim().length >= 2,
   ];
   const canNext = stepOk[step] && !submitting;
 
@@ -185,7 +197,7 @@ export default function VerifyBvnScreen({ navigation }) {
     setSubmitting(true);
     setPhase('processing');
     try {
-      await apiPost('/kyc/bvn', {
+      const out = await apiPost('/kyc/bvn', {
         uid: user.uid,
         email: user.email,
         bvn,
@@ -193,14 +205,16 @@ export default function VerifyBvnScreen({ navigation }) {
         account_number: accountNumber,
         first_name: firstName.trim(),
         last_name: lastName.trim(),
-        address: { street: street.trim(), city: city.trim(), state: stateName.trim(), postal_code: postal },
+        address: { street: street.trim(), city: city.trim(), state: stateName.trim() },
       });
-      await refreshBvnStatus();
-      setPhase('success');
-      setTimeout(() => {
+      const state = out && out.status;
+      if (state === 'capture' || state === 'waiting' || state === 'pending') {
         setPhase(null);
-        navigation.goBack();
-      }, 1500);
+        setSelfie({ url: out.captureUrl || null });
+        setSelfieNote(state === 'pending' ? 'Your account number is being prepared.' : '');
+        return;
+      }
+      await finish();
     } catch (err) {
       setPhase(null);
       setSubmitError(err.message || 'Verification failed. Please check your details and try again.');
@@ -209,12 +223,38 @@ export default function VerifyBvnScreen({ navigation }) {
     }
   };
 
+  const finish = async () => {
+    await refreshBvnStatus();
+    setSelfie(null);
+    setPhase('success');
+    setTimeout(() => {
+      setPhase(null);
+      navigation.goBack();
+    }, 1500);
+  };
+
+  const checkSelfie = async () => {
+    if (checking) return;
+    setChecking(true);
+    setSelfieNote('');
+    try {
+      const out = await apiGet('/kyc/daya/status');
+      if (out.status === 'created' || out.status === 'exists') await finish();
+      else if (out.status === 'pending') setSelfieNote('Verified. Your account number is being prepared, check again shortly.');
+      else setSelfieNote((out.reasons || []).length ? 'Not approved yet. Go back and try again, or contact support.' : 'Still checking. Finish the selfie, wait a moment, then tap again.');
+    } catch (err) {
+      setSelfieNote(err.message || 'Could not check. Please try again.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const onNext = () => {
     if (!canNext) return;
     if (step < 2) setStep(step + 1); else onSubmit();
   };
 
-  const head = HEADINGS[step];
+  const head = verified ? { t: 'Verified', s: 'Your BVN is confirmed.' } : selfie ? { t: 'Prove it is you', s: 'Finish the liveness check to get your account number.' } : HEADINGS[step];
 
   return (
     <View style={styles.root}>
@@ -239,7 +279,7 @@ export default function VerifyBvnScreen({ navigation }) {
             </Animated.View>
           </View>
 
-          <View style={styles.stepper}>
+          <View style={[styles.stepper, (verified || selfie) && { display: 'none' }]}>
             {STEPS.map((label, i) => {
               const done = i < step;
               const active = i === step;
@@ -281,7 +321,57 @@ export default function VerifyBvnScreen({ navigation }) {
             transform: [{ translateX: swap.interpolate({ inputRange: [0, 1], outputRange: [26, 0] }) }],
           }]}
         >
-          {step === 0 ? (
+          {verified ? (
+            <View style={{ alignItems: 'center' }}>
+              <Ionicons name="checkmark-circle" size={72} color="#22C55E" />
+              <Text style={styles.liveTitle}>You are already verified</Text>
+              <Text style={[styles.liveText, { textAlign: 'center', marginTop: 8 }]}>Your account number is</Text>
+              <Text style={styles.verifiedNumber}>{user.accountNumber}</Text>
+              {user.accountName ? <Text style={styles.liveText}>{user.accountName}</Text> : null}
+              <Text style={styles.liveText}>{user.accountBank}</Text>
+              <Pressable style={[styles.bigBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.goBack()}>
+                <Text style={styles.bigBtnText}>Done</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {!verified && !selfie && waiting ? (
+            <View style={{ marginBottom: 20 }}>
+              <Text style={styles.liveText}>Already did the liveness check?</Text>
+              <Pressable style={styles.checkBtn} onPress={checkSelfie} disabled={checking}>
+                <Text style={styles.checkBtnText}>{checking ? 'Checking...' : 'Check my liveness'}</Text>
+              </Pressable>
+              {selfieNote ? <Text style={[styles.liveText, { marginTop: 10 }]}>{selfieNote}</Text> : null}
+            </View>
+          ) : null}
+
+          {selfie ? (
+            <View>
+              <View style={{ alignItems: 'center' }}>
+                <View style={styles.liveCircle}>
+                  <Ionicons name="scan-outline" size={40} color="#FFFFFF" />
+                </View>
+                <Text style={styles.liveTitle}>One last step: liveness check</Text>
+              </View>
+              {['Tap "Start liveness check". It opens Daya, our secure verification partner.', 'Take the face check on that page.', 'Come back to UB3 Pay and tap "Check my liveness".'].map((t, i) => (
+                <View key={t} style={styles.liveRow}>
+                  <View style={styles.liveNum}><Text style={styles.liveNumText}>{i + 1}</Text></View>
+                  <Text style={styles.liveText}>{t}</Text>
+                </View>
+              ))}
+              {selfie.url ? (
+                <Pressable style={styles.bigBtn} onPress={() => Linking.openURL(selfie.url).catch(() => setSelfieNote('Could not open the page. Please try again.'))}>
+                  <Text style={styles.bigBtnText}>Start liveness check</Text>
+                  <Ionicons name="open-outline" size={18} color="#fff" style={{ marginLeft: 8 }} />
+                </Pressable>
+              ) : null}
+              <Pressable style={styles.checkBtn} onPress={checkSelfie} disabled={checking}>
+                <Text style={styles.checkBtnText}>{checking ? 'Checking...' : 'Check my liveness'}</Text>
+              </Pressable>
+              {selfieNote ? <Text style={[styles.liveText, { marginTop: 14, textAlign: 'center' }]}>{selfieNote}</Text> : null}
+            </View>
+          ) : null}
+
+          {!verified && !selfie && step === 0 ? (
             <View>
               <Field label="First name" styles={styles} colors={colors} placeholder="As on your BVN" value={firstName} onChangeText={setFirstName} autoCapitalize="words" />
               <Field label="Last name" styles={styles} colors={colors} placeholder="As on your BVN" value={lastName} onChangeText={setLastName} autoCapitalize="words" />
@@ -303,7 +393,7 @@ export default function VerifyBvnScreen({ navigation }) {
             </View>
           ) : null}
 
-          {step === 1 ? (
+          {!verified && !selfie && step === 1 ? (
             <View>
               <Text style={styles.label}>Bank</Text>
               <Pressable style={styles.selectField} onPress={() => { setSearch(''); setPickerVisible(true); }}>
@@ -356,7 +446,7 @@ export default function VerifyBvnScreen({ navigation }) {
             </View>
           ) : null}
 
-          {step === 2 ? (
+          {!verified && !selfie && step === 2 ? (
             <View>
               <Field label="Street address" styles={styles} colors={colors} placeholder="House number and street" value={street} onChangeText={setStreet} autoCapitalize="words" />
               <Field label="City" styles={styles} colors={colors} placeholder="City or town" value={city} onChangeText={setCity} autoCapitalize="words" />
@@ -367,17 +457,6 @@ export default function VerifyBvnScreen({ navigation }) {
                 </Text>
                 <Ionicons name="chevron-down" size={18} color={colors.textSecondary} style={{ marginLeft: 'auto' }} />
               </Pressable>
-              <Field
-                label="Postal code"
-                styles={styles}
-                colors={colors}
-                placeholder="6 digits"
-                value={postal}
-                onChangeText={(t) => setPostal(t.replace(/[^0-9]/g, ''))}
-                keyboardType="number-pad"
-                maxLength={6}
-                right={postal.length + '/6'}
-              />
               {submitError ? (
                 <View style={[styles.errorBox, { marginTop: 2 }]}>
                   <Ionicons name="alert-circle" size={18} color={colors.danger} />
@@ -387,6 +466,7 @@ export default function VerifyBvnScreen({ navigation }) {
             </View>
           ) : null}
 
+          {!verified && !selfie ? (
           <Pressable
             onPress={onNext}
             disabled={!canNext}
@@ -395,6 +475,7 @@ export default function VerifyBvnScreen({ navigation }) {
             <Text style={styles.bigBtnText}>{step < 2 ? 'Continue' : 'Verify my identity'}</Text>
             <Ionicons name={step < 2 ? 'arrow-forward' : 'shield-checkmark'} size={18} color="#fff" style={{ marginLeft: 8 }} />
           </Pressable>
+          ) : null}
         </Animated.View>
 
         <Text style={styles.footnote}>Your BVN is used only to confirm who you are.</Text>
@@ -594,6 +675,15 @@ const getStyles = (colors) => StyleSheet.create({
   },
   bigBtnText: { color: '#fff', fontSize: 16, fontWeight: '800' },
   footnote: { color: colors.textSecondary, fontSize: 12, textAlign: 'center', marginTop: 18, paddingHorizontal: 30 },
+  liveCircle: { width: 84, height: 84, borderRadius: 42, backgroundColor: colors.violet, alignItems: 'center', justifyContent: 'center' },
+  liveTitle: { color: colors.textPrimary, fontSize: 19, fontWeight: '800', textAlign: 'center', marginTop: 14, marginBottom: 6 },
+  liveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 14 },
+  liveNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(124,58,237,0.14)', alignItems: 'center', justifyContent: 'center' },
+  liveNumText: { color: colors.violet, fontWeight: '800', fontSize: 13 },
+  liveText: { color: colors.textSecondary, fontSize: 14, lineHeight: 21, flexShrink: 1 },
+  checkBtn: { height: 56, borderRadius: 18, borderWidth: 2, borderColor: colors.violet, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  checkBtnText: { color: colors.violet, fontSize: 16, fontWeight: '800' },
+  verifiedNumber: { color: colors.textPrimary, fontSize: 30, fontWeight: '800', letterSpacing: 2, marginVertical: 4 },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(20,10,45,0.62)' },
   modalSheet: {
     backgroundColor: colors.bg, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 18, paddingTop: 12, height: '84%',

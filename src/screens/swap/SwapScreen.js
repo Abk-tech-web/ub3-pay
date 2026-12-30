@@ -23,7 +23,7 @@ function quoteMessage(e) {
   const c = (e && (e.code || e.message)) || '';
   if (c === 'insufficient_balance') return 'Not enough balance. Keep a little extra for network fees.';
   if (c === 'no_liquidity') return 'Not enough liquidity right now. Try a smaller amount or try again later.';
-  if (c === 'insufficient_gas') return 'You need a little SOL (Solana) or ETH (Base) in your wallet to pay the network fee for this swap.';
+  if (c === 'insufficient_gas') return 'You need a little SOL (Solana), BNB (BNB Chain) or ETH (Base) in your wallet to pay the network fee for this swap.';
   if (c === 'below_minimum') return 'The minimum swap is about $1.';
   if (c === 'above_maximum') return 'The maximum swap is $2,000.';
   if (c === 'rate_unavailable') return 'Naira selling is paused right now. Please try again later.';
@@ -31,6 +31,7 @@ function quoteMessage(e) {
   if (c === 'ngn_capacity') return 'Naira selling is at capacity for today. Please try again tomorrow.';
   if (c === 'price_unavailable' || c === 'balance_unavailable') return 'Could not get a live price. Please try again.';
   if (c === 'unsupported_pair') return 'This pair is not available yet.';
+  if (c === 'stable_only') return 'Swap to USDT first, then swap to Naira.';
   if (c === 'naira_soon') return 'Swapping to and from Naira is coming soon.';
   return 'Could not get a quote. Please try again.';
 }
@@ -120,7 +121,8 @@ export default function SwapScreen({ navigation, route }) {
 
   const isCryptoToCrypto = sellSymbol !== 'NGN' && buySymbol !== 'NGN';
   const isNgnToCrypto = sellSymbol === 'NGN' && buySymbol !== 'NGN';
-  const ngnPair = sellSymbol === 'NGN' || buySymbol === 'NGN'; // Naira swaps are coming soon
+  const ngnPair = sellSymbol === 'NGN'; // buying with Naira is coming soon
+  const needStable = buySymbol === 'NGN' && sellSymbol !== 'NGN' && ['USDT', 'USDC'].indexOf(sellSymbol) < 0;
   const C2C = ['SOL', 'BNB', 'ETH', 'USDC', 'USDT'];
   const [sellNet, setSellNet] = useState('');
   const [buyNet, setBuyNet] = useState('');
@@ -129,14 +131,15 @@ export default function SwapScreen({ navigation, route }) {
   const sellNets = NETS[sellSymbol] || null;
   const buyNets = NETS[buySymbol] || null;
   const sellChain = sellNets ? (sellNets.indexOf(sellNet) >= 0 ? sellNet : sellNets[0]) : '';
-  const buyChain = buyNets ? (buyNets.indexOf(buyNet) >= 0 ? buyNet : buyNets[0]) : '';
+  const sameCoin = sellSymbol === buySymbol && (sellSymbol === 'USDT' || sellSymbol === 'USDC');
+  const buyChain = buyNets ? (buyNets.indexOf(buyNet) >= 0 && !(sameCoin && buyNet === sellChain) ? buyNet : buyNets.filter((n) => !sameCoin || n !== sellChain)[0]) : '';
   const netPill = (on) => ({ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.violet, marginRight: 8, backgroundColor: on ? colors.violet : 'transparent' });
-  const c2cOk = isCryptoToCrypto && C2C.indexOf(sellSymbol) >= 0 && C2C.indexOf(buySymbol) >= 0 && sellSymbol !== buySymbol;
-  const ngnSellOk = buySymbol === 'NGN' && ['SOL', 'USDT', 'USDC', 'ETH', 'BNB'].indexOf(sellSymbol) >= 0;
+  const c2cOk = isCryptoToCrypto && C2C.indexOf(sellSymbol) >= 0 && C2C.indexOf(buySymbol) >= 0 && (sellSymbol !== buySymbol || sameCoin);
+  const ngnSellOk = buySymbol === 'NGN' && ['USDT', 'USDC'].indexOf(sellSymbol) >= 0;
 
   useEffect(() => {
     setQuoteErr('');
-    if (ngnPair || !isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
+    if (ngnPair || needStable || !isPositiveAmount(amount) || (isCryptoToCrypto && !c2cOk)) return setQuote(null);
     setQuoting(true);
     let alive = true;
     const t = setTimeout(() => {
@@ -164,7 +167,7 @@ export default function SwapScreen({ navigation, route }) {
   const rateText = quote && c2cOk ? ('1 ' + sellSymbol + ' \u2248 ' + formatCrypto(quote.rate, buySymbol) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included') : quote && !isCryptoToCrypto
     ? '1 ' + (isNgnToCrypto ? buySymbol : sellSymbol) + ' \u2248 ' + formatNgn(quote.rate) + ' \u00B7 ' + (quote.feeLabel ? quote.feeLabel + ' fee' : '1% fee') + ' included'
     : 'Live P2P rate \u00B7 1% fee included';
-  const canContinue = !ngnPair && !!quote && (!isCryptoToCrypto || c2cOk);
+  const canContinue = !ngnPair && !needStable && !!quote && (!isCryptoToCrypto || c2cOk);
 
   return (
     <View style={styles.root}>
@@ -197,7 +200,7 @@ export default function SwapScreen({ navigation, route }) {
           </View>
           <View style={styles.ratePill}>
             <PulseDot color="#34D399" size={5} />
-            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Naira swaps coming soon' : rateText}</Text>
+            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Buying with Naira is coming soon' : needStable ? 'Swap to USDT first' : rateText}</Text>
           </View>
         </LinearGradient>
 
@@ -279,10 +282,17 @@ export default function SwapScreen({ navigation, route }) {
             </View>
           ) : null}
 
+          {needStable ? (
+            <View style={styles.comingSoon}>
+              <Feather name="info" size={16} color="#f59e0b" />
+              <Text style={styles.comingSoonText}>Swap your {sellSymbol} to USDT first, then swap the USDT to Naira.</Text>
+            </View>
+          ) : null}
+
           {ngnPair ? (
             <View style={styles.comingSoon}>
               <Feather name="clock" size={16} color="#f59e0b" />
-              <Text style={styles.comingSoonText}>Swapping to and from Naira is coming soon. Crypto to crypto swaps work now: pick two coins above.</Text>
+              <Text style={styles.comingSoonText}>Buying crypto with Naira is coming soon.</Text>
             </View>
           ) : null}
 
@@ -290,7 +300,7 @@ export default function SwapScreen({ navigation, route }) {
             <View style={styles.summary}>
               <View style={styles.sumRow}>
                 <Text style={styles.sumLabel}>Rate</Text>
-                <Text style={styles.sumValue}>1 {sellSymbol} {'\u2248'} {formatCrypto(quote.rate, buySymbol)} {buySymbol}</Text>
+                <Text style={styles.sumValue}>1 {sellSymbol} {'\u2248'} {formatCrypto(quote.rate, buySymbol)}</Text>
               </View>
               <View style={styles.sumDivider} />
               <View style={styles.sumRow}>

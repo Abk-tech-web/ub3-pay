@@ -27,11 +27,12 @@ export function AuthProvider({ children }) {
       bvnVerified: (p && p.bvnVerified) || false,
       accountNumber: (p && p.accountNumber) || null,
       accountBank: (p && p.accountBank) || null,
+      accountName: (p && p.accountName) || null,
       firstName: (p && p.first_name) || null,
       lastName: (p && p.last_name) || null,
       photoUrl: (p && p.photoUrl) || null,
     });
-    const slim = (p) => ({ kycStatus: p.kycStatus, bvnVerified: p.bvnVerified, accountNumber: p.accountNumber, accountBank: p.accountBank, first_name: p.first_name, last_name: p.last_name, photoUrl: p.photoUrl });
+    const slim = (p) => ({ kycStatus: p.kycStatus, bvnVerified: p.bvnVerified, accountNumber: p.accountNumber, accountBank: p.accountBank, accountName: p.accountName, first_name: p.first_name, last_name: p.last_name, photoUrl: p.photoUrl });
     const unsubscribe = authService.subscribeToAuthState(async (firebaseUser) => {
       if (!firebaseUser) { setUser(null); setAuthChecked(true); return; }
       let cached = null;
@@ -119,7 +120,7 @@ export function AuthProvider({ children }) {
     if (!user) return;
     const profile = await authService.getUserProfile(user.uid);
     const bvnVerified = profile?.bvnVerified ?? false;
-    setUser((prev) => (prev ? { ...prev, bvnVerified, accountNumber: profile?.accountNumber ?? prev.accountNumber, accountBank: profile?.accountBank ?? prev.accountBank, firstName: profile?.first_name ?? prev.firstName, lastName: profile?.last_name ?? prev.lastName, kycStatus: profile?.kycStatus ?? prev.kycStatus } : prev));
+    setUser((prev) => (prev ? { ...prev, bvnVerified, accountNumber: profile?.accountNumber ?? prev.accountNumber, accountBank: profile?.accountBank ?? prev.accountBank, accountName: profile?.accountName ?? prev.accountName, firstName: profile?.first_name ?? prev.firstName, lastName: profile?.last_name ?? prev.lastName, kycStatus: profile?.kycStatus ?? prev.kycStatus } : prev));
     return bvnVerified;
   }, [user]);
 

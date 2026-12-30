@@ -38,7 +38,7 @@ export default function NairaAccountScreen({ navigation }) {
 
   const accountName = ((user && user.firstName) || '') + ' ' + ((user && user.lastName) || '');
   const account = user && user.accountNumber
-    ? { accountNumber: user.accountNumber, bankName: user.accountBank, accountName: accountName.trim() || 'UB3 Pay User' }
+    ? { accountNumber: user.accountNumber, bankName: user.accountBank, accountName: user.accountName || accountName.trim() || 'UB3 Pay User' }
     : null;
   const bvnVerified = !!(user && user.bvnVerified);
   const bal = portfolio && portfolio.ngnBalance != null ? portfolio.ngnBalance : 0;
@@ -107,7 +107,7 @@ export default function NairaAccountScreen({ navigation }) {
                 <View style={styles.warnIcon}><Feather name="alert-triangle" size={18} color="#f59e0b" /></View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.warnTitle}>Deposit from your own name only</Text>
-                  <Text style={styles.warnText}>Only send money from a bank account in your own name ({account.accountName}). Transfers from other people's accounts may be held for review or returned to the sender.</Text>
+                  <Text style={styles.warnText}>Only send money from a bank account in your own name ({accountName.trim() || account.accountName}). Transfers from other people's accounts may be held for review or returned to the sender.</Text>
                 </View>
               </Reveal>
 
@@ -146,18 +146,18 @@ export default function NairaAccountScreen({ navigation }) {
                 <View style={styles.lockCircle}>
                   <Feather name={bvnVerified ? 'clock' : 'shield'} size={30} color={colors.violet} />
                 </View>
-                <Text style={styles.verifyTitle}>{bvnVerified ? 'Setting up your account' : 'Activate your Naira account'}</Text>
+                <Text style={styles.verifyTitle}>{bvnVerified ? 'Verify your BVN again' : 'Activate your Naira account'}</Text>
                 <Text style={styles.verifyText}>
                   {bvnVerified
-                    ? 'Your BVN is verified. Your account number is being set up and will show here soon.'
+                    ? 'We have moved to a new banking partner. Verify your BVN to get your new account number.'
                     : 'Verify your BVN to activate your Naira account and get your own account number.'}
                 </Text>
-                {!bvnVerified ? (
+                {(
                   <Pressable onPress={() => navigation.navigate('VerifyBvn')} style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.88 }]}>
                     <Feather name="shield" size={17} color="#fff" />
                     <Text style={styles.verifyBtnText}>Verify BVN</Text>
                   </Pressable>
-                ) : null}
+                )}
               </View>
             </Reveal>
           )}
