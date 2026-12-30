@@ -33,6 +33,7 @@ export default function BuyUsdt({ initialAmount }) {
   const navigation = useNavigation();
   const order = useRef(null);
   const shown = useRef(false);
+  const [received, setReceived] = useState(null);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
@@ -42,14 +43,14 @@ export default function BuyUsdt({ initialAmount }) {
 
   useEffect(() => {
     if (stage !== 'progress' || paying || !orderId || state === 'completed') return undefined;
-    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => setState(r.status)).catch(() => {}); }, 3000);
+    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => { if (r.status === 'completed') setReceived(r); setState(r.status); }).catch(() => {}); }, 3000);
     return () => clearInterval(t);
   }, [stage, paying, orderId, state]);
 
   const total = price ? price.amountNgn + price.sendFee : 0;
   const short = price ? total > balance : false;
 
-  const reset = () => { order.current = null; shown.current = false; setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
+  const reset = () => { order.current = null; shown.current = false; setReceived(null); setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
   const start = () => {
     if (stage === 'amount' && initialAmount) setAmount(initialAmount);
     setOpen(true);
@@ -63,13 +64,13 @@ export default function BuyUsdt({ initialAmount }) {
     await new Promise((r) => setTimeout(r, 1300));
     navigation.navigate('TransactionReceipt', {
       amountPrefix: '+ ',
-      amount: price.usdt + ' USDT',
+      amount: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' USDT',
       topRightLabel: 'Buy USDT',
       topRightIcon: 'swap-horizontal-outline',
       rows: [
         { label: 'Type', value: 'Buy USDT' },
         { label: 'Paid', value: naira(total) },
-        { label: 'Receiving', value: 'About ' + price.usdt + ' USDT' },
+        { label: 'Receiving', value: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' USDT' },
         { label: 'Network', value: 'BNB Chain' },
         { label: 'Fees', value: price.feeLabel.replace(/NGN /g, '\u20A6') },
       ],
@@ -208,7 +209,7 @@ export default function BuyUsdt({ initialAmount }) {
 
             {stage === 'review' && price ? (
               <View>
-                {hero('YOU GET', price.usdt + ' USDT', 'on BNB Chain')}
+                {hero('YOU GET ABOUT', price.usdt + ' USDT', 'on BNB Chain')}
                 <View style={s.card}>
                   {row('Rate', '$1 = ' + naira(price.ngnPerUsd))}
                   {row('Amount', naira(price.amountNgn))}
@@ -222,7 +223,7 @@ export default function BuyUsdt({ initialAmount }) {
 
             {stage === 'progress' && price ? (
               <View>
-                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', price.usdt + ' USDT', naira(total) + ' from your balance')}
+                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', (received ? received.usdt : price.usdt) + ' USDT', naira(total) + ' from your balance')}
                 <View style={[s.card, { paddingVertical: 8 }]}>
                   {step(!paying, paying, paying ? 'Paying from your UB3 Pay balance' : 'Paid from your UB3 Pay balance')}
                   {step(state === 'processing' || done, !paying && state === 'waiting', 'Confirming payment')}
