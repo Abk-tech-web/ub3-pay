@@ -33,6 +33,7 @@ export default function BuyUsdt({ initialAmount }) {
   const navigation = useNavigation();
   const order = useRef(null);
   const shown = useRef(false);
+  const session = useRef(0);
   const [received, setReceived] = useState(null);
 
   useEffect(() => {
@@ -51,9 +52,16 @@ export default function BuyUsdt({ initialAmount }) {
   const short = price ? total > balance : false;
 
   const reset = () => { order.current = null; shown.current = false; setReceived(null); setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
-  const start = () => {
-    if (stage === 'amount' && initialAmount) setAmount(initialAmount);
-    setOpen(true);
+  const start = () => setOpen(true);
+
+  // closing forgets everything, unless money has already been sent and we are waiting for the USDT
+  const close = () => {
+    setOpen(false);
+    if (stage !== 'progress' || state === 'completed') {
+      session.current += 1;
+      setBusy(false);
+      reset();
+    }
   };
 
   // success: the same tick, sound and receipt as the other payments
@@ -101,7 +109,9 @@ export default function BuyUsdt({ initialAmount }) {
     setBusy(true);
     setErr('');
     try {
+      const mine = session.current;
       const p = await apiPost('/buy-usdt/quote', { amountNgn: Number(amount) });
+      if (mine !== session.current) return;
       setPrice(p);
       order.current = null;
       setOrderId('');
@@ -177,7 +187,7 @@ export default function BuyUsdt({ initialAmount }) {
   return (
     <View>
       {button('Pay from UB3 Pay balance', start)}
-      <Modal visible={open && !gate} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+      <Modal visible={open && !gate} transparent animationType="slide" onRequestClose={close}>
         <View style={{ flex: 1, backgroundColor: 'rgba(10,4,30,0.6)', justifyContent: 'flex-end', paddingBottom: keyboard }}>
           <ScrollView style={{ maxHeight: '90%', flexGrow: 0, backgroundColor: colors.bgCard, borderTopLeftRadius: 30, borderTopRightRadius: 30 }} contentContainerStyle={{ padding: 22, paddingBottom: 34 }} keyboardShouldPersistTaps="handled">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -185,7 +195,7 @@ export default function BuyUsdt({ initialAmount }) {
                 <Pressable onPress={() => { setStage('amount'); setErr(''); }} hitSlop={12}><Feather name="arrow-left" size={22} color={colors.textPrimary} /></Pressable>
               ) : <View style={{ width: 22 }} />}
               <Text style={s.title}>{stage === 'review' ? 'Confirm purchase' : stage === 'progress' ? (done ? 'Purchase complete' : 'Processing') : 'Buy USDT'}</Text>
-              <Pressable onPress={() => setOpen(false)} hitSlop={12}><Feather name="x" size={22} color={colors.textSecondary} /></Pressable>
+              <Pressable onPress={close} hitSlop={12}><Feather name="x" size={22} color={colors.textSecondary} /></Pressable>
             </View>
 
             {stage === 'amount' ? (
@@ -231,7 +241,7 @@ export default function BuyUsdt({ initialAmount }) {
                 </View>
                 {state === 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>This purchase is being reviewed. Support will help you.</Text> : null}
                 {!done && state !== 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}
-                {button('Close', () => setOpen(false))}
+                {button('Close', close)}
               </View>
             ) : null}
 
