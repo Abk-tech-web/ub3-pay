@@ -28,8 +28,9 @@ export function tierFeeUsd(usdValue) {
   if (v < 1) return 0.10;
   if (v < 10) return 0.30;
   if (v < 50) return 0.50;
-  if (v <= 100) return 1;
-  return Math.min(3, Math.round(v * 1.5) / 100);
+  if (v <= 300) return 1;
+  if (v < 500) return 2;
+  return 3;
 }
 
 export async function estimateWithdrawalFee(chainId) {

@@ -105,14 +105,19 @@ export default function SendScreen({ route, navigation }) {
     setError('');
     const idValue = address.trim().replace(/^@/, '').toLowerCase();
     if (/^[a-z0-9_]{3,20}$/.test(idValue)) {
-      if (chainId === 'solana' && (symbol === 'USDC' || symbol === 'USDT')) return setError('UB3 ID transfers for USDC and USDT are coming soon.');
       if (!isPositiveAmount(amount)) return setError('Enter an amount greater than 0.');
       if (insufficient) return setError(insufficientMsg);
       try {
         const r = await apiGet('/ub3id/lookup/' + encodeURIComponent(idValue));
         if (!r || !r.valid) return setError('UB3 ID not found.');
         if (r.isSelf) return setError('You cannot send to your own UB3 ID.');
-        const f = await walletService.estimateNetworkFee(chainId);
+        let f;
+        if (['USDT', 'USDC'].includes(symbol) && ['solana', 'bsc', 'base', 'ethereum'].includes(chainId)) {
+          const q = await apiGet('/send/token-fee?chainId=' + chainId + '&symbol=' + symbol + '&toUb3Id=' + encodeURIComponent(idValue));
+          f = { networkFeeUsd: q.feeUsd, tokenFee: q.fee };
+        } else {
+          f = await walletService.estimateNetworkFee(chainId);
+        }
         setFee(f);
         setUb3Recipient({ id: idValue, name: r.displayName || idValue });
         setConfirmVisible(true);
@@ -369,7 +374,7 @@ export default function SendScreen({ route, navigation }) {
           { label: 'Amount', value: amount + ' ' + symbol },
           { label: 'Network fee', value: fee ? formatUsd(fee.networkFeeUsd) : '...' },
           { label: ub3Recipient ? 'Service fee' : 'Service fee', value: ub3Recipient ? 'Free' : (serviceFee ? formatUsd(serviceFee * usdRate) : '...') },
-          { label: 'Total from your balance', value: usdRate ? trim(Number(amount) + (ub3Recipient ? 0 : serviceFee), 8) + ' ' + symbol : '...' },
+          { label: 'Total from your balance', value: usdRate ? trim(Number(amount) + (ub3Recipient ? ((fee && !isMax && fee.tokenFee) || 0) : serviceFee), 8) + ' ' + symbol : '...' },
           { label: 'Total fee', value: fee && usdRate ? formatUsd(fee.networkFeeUsd + (ub3Recipient ? 0 : serviceFee) * usdRate) : '...' },
         ]}
         onConfirm={onConfirm}
