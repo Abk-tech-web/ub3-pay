@@ -205,6 +205,32 @@ const Row = ({ title, sub, right, dot }) => (
   </View>
 );
 
+function MoneyCard() {
+  const [m, setM] = useState(null);
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const load = () => apiGet('/money').then((r) => { if (alive) { setM(r); setBad(false); } }).catch(() => { if (alive) setBad(true); });
+    load();
+    const t = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, []);
+  const show = (v) => (v == null ? '-' : ngn(v));
+  const short = m && m.left != null && m.left < 0;
+  return (
+    <Card title="Naira money" index={0}>
+      {!m ? <Empty t={bad ? 'Could not load.' : 'Loading...'} /> : (
+        <View>
+          <Row title="Daya naira balance" sub={m.daya == null ? 'Could not read Daya right now' : null} right={show(m.daya)} dot={C.blue} />
+          <Row title="Owed to users" sub={int(m.holders) + ' users with a balance' + (m.held > 0 ? ', plus ' + ngn(m.held) + ' held for review' : '')} right={show(m.owed + m.held)} dot={C.amber} />
+          <Row title={short ? 'SHORT, top up Daya' : 'Left after users\' money'} sub={short ? 'Do not withdraw anything' : 'Not all profit: it also pays for airtime float and USDT you sold'} right={show(m.left)} dot={short ? C.red : C.green} />
+          <Row title="Deposit fees charged (Daya)" sub={'Today ' + ngn(m.feesToday) + '. Before Daya\'s own charge'} right={show(m.fees)} dot={C.violet} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
 // ---------- tabs ----------
 function OverviewTab({ days, setDays, d }) {
   const [metric, setMetric] = useState('tx');
@@ -219,6 +245,7 @@ function OverviewTab({ days, setDays, d }) {
   const usdItems = [['Dex fees', f.usd.dex, C.violet], ['Swap fees', f.usd.swap, C.blue], ['Send fees', f.usd.send, C.green]].filter((x) => x[1] > 0);
   return (
     <View>
+      <MoneyCard />
       <View style={s.chips}>{[[1, '24h'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']].map(([k, l]) => (<TouchableOpacity key={k} onPress={() => setDays(k)} style={[s.chip, days === k && s.chipOn]}><Text style={[s.chipText, days === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}</View>
       {d.capped ? <Text style={{ color: C.amber, fontSize: 12, marginBottom: 10 }}>This period is very large, so only the newest records are counted. Pick a shorter period for exact numbers.</Text> : null}
 
