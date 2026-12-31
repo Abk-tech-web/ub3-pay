@@ -20,6 +20,7 @@ const HELP = {
   rows: [
     { key: 'Support', label: 'Customer service', sub: 'Chat with our team, 9am to 11pm', icon: 'headphones', color: '#06b6d4' },
     { key: 'Support', params: { report: true }, label: 'Report an issue', sub: 'Tell us what went wrong', icon: 'alert-triangle', color: '#ef4444' },
+    { key: 'WhatsApp', url: 'https://wa.me/2347043365400?text=Hello%20UB3%20Pay%2C%20I%20need%20help.', label: 'WhatsApp us', sub: '+234 704 336 5400', icon: 'message-circle', color: '#25D366' },
     { key: 'Contact', url: 'mailto:support@ub3.org?subject=' + encodeURIComponent('UB3 Pay support'), label: 'Contact us', sub: 'Write to support@ub3.org', icon: 'mail', color: '#8b5cf6' },
   ],
 };
