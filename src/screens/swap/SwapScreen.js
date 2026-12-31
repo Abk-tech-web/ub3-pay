@@ -292,7 +292,7 @@ export default function SwapScreen({ navigation, route }) {
             </View>
           ) : null}
 
-          {ngnPair ? (buySymbol === 'USDT' ? <BuyUsdt colors={colors} initialAmount={amount.replace(/[^0-9]/g, '')} /> : (
+          {ngnPair ? (buySymbol === 'USDT' ? <BuyUsdt colors={colors} initialAmount={amount} /> : (
             <View style={styles.comingSoon}>
               <Feather name="info" size={16} color="#f59e0b" />
               <Text style={styles.comingSoonText}>Choose USDT to buy with Naira.</Text>

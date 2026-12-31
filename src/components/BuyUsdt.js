@@ -52,7 +52,13 @@ export default function BuyUsdt({ initialAmount }) {
   const short = price ? total > balance : false;
 
   const reset = () => { order.current = null; shown.current = false; setReceived(null); setStage('amount'); setAmount(''); setPrice(null); setOrderId(''); setState('waiting'); setErr(''); };
-  const start = () => setOpen(true);
+  // whole naira from the swap page: "2,800.90" -> 2800
+  const typedNaira = () => Math.floor(parseFloat(String(initialAmount || '').replace(/,/g, '')) || 0);
+  const start = () => {
+    setOpen(true);
+    const n = typedNaira();
+    if (n > 0 && stage !== 'progress') { setStage('amount'); setAmount(String(n)); review(n); }
+  };
 
   // closing forgets everything, unless money has already been sent and we are waiting for the USDT
   const close = () => {
@@ -110,13 +116,15 @@ export default function BuyUsdt({ initialAmount }) {
     return order.current;
   };
 
-  const review = async () => {
+  const review = async (typed) => {
+    // the Continue button passes a press event, not a number
+    const value = typeof typed === 'number' ? typed : Number(amount);
     Keyboard.dismiss();
     setBusy(true);
     setErr('');
     try {
       const mine = session.current;
-      const p = await apiPost('/buy-usdt/quote', { amountNgn: Number(amount) });
+      const p = await apiPost('/buy-usdt/quote', { amountNgn: value });
       if (mine !== session.current) return;
       setPrice(p);
       order.current = null;
