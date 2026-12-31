@@ -222,10 +222,10 @@ function MoneyCard() {
       {!m ? <Empty t={bad ? 'Could not load.' : 'Loading...'} /> : (
         <View>
           <Row title="Daya naira balance" sub={m.daya == null ? 'Could not read Daya right now' : null} right={show(m.daya)} dot={C.blue} />
-          <Row title="Daya USD, withdrawal" sub="Dollars you can send out" right={m.usdWithdrawal == null ? '-' : usd(m.usdWithdrawal)} dot={C.green} />
+          <Row title="Daya USD, withdrawal" sub={m.usdNgnValue == null ? 'Daya rate not available, not counted below' : '\u2248 ' + ngn(m.usdNgnValue) + ' at ' + ngn(m.rate) + ' per dollar, counted below'} right={m.usdWithdrawal == null ? '-' : usd(m.usdWithdrawal)} dot={C.green} />
           <Row title="Daya USD, collection" sub="Move to withdrawal in Daya before sending. Not counted in the naira line" right={m.usdCollection == null ? '-' : usd(m.usdCollection)} dot={C.blue} />
           <Row title="Owed to users" sub={int(m.holders) + ' users with a balance' + (m.held > 0 ? ', plus ' + ngn(m.held) + ' held for review' : '')} right={show(m.owed + m.held)} dot={C.amber} />
-          <Row title={short ? 'SHORT, top up Daya' : 'Left after users\' money'} sub={short ? 'Do not withdraw anything' : 'Not all profit: it also pays for airtime float and USDT you sold'} right={short ? '-' + ngn(-m.left) : show(m.left)} dot={short ? C.red : C.green} />
+          <Row title={short ? 'SHORT, top up Daya' : 'Left after users\' money'} sub={short ? 'Naira and USD together. Do not withdraw anything' : 'Not all profit: it also pays for airtime float and USDT you sold'} right={short ? '-' + ngn(-m.left) : show(m.left)} dot={short ? C.red : C.green} />
           <Row title="Deposit fees charged (Daya)" sub={'Today ' + ngn(m.feesToday) + '. Before Daya\'s own charge'} right={show(m.fees)} dot={C.violet} />
         </View>
       )}
