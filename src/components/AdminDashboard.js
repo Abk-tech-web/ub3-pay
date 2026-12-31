@@ -225,7 +225,7 @@ function MoneyCard() {
           <Row title="Daya USD, withdrawal" sub="Dollars you can send out" right={m.usdWithdrawal == null ? '-' : usd(m.usdWithdrawal)} dot={C.green} />
           <Row title="Daya USD, collection" sub="Move to withdrawal in Daya before sending. Not counted in the naira line" right={m.usdCollection == null ? '-' : usd(m.usdCollection)} dot={C.blue} />
           <Row title="Owed to users" sub={int(m.holders) + ' users with a balance' + (m.held > 0 ? ', plus ' + ngn(m.held) + ' held for review' : '')} right={show(m.owed + m.held)} dot={C.amber} />
-          <Row title={short ? 'SHORT, top up Daya' : 'Left after users\' money'} sub={short ? 'Do not withdraw anything' : 'Not all profit: it also pays for airtime float and USDT you sold'} right={show(m.left)} dot={short ? C.red : C.green} />
+          <Row title={short ? 'SHORT, top up Daya' : 'Left after users\' money'} sub={short ? 'Do not withdraw anything' : 'Not all profit: it also pays for airtime float and USDT you sold'} right={short ? '-' + ngn(-m.left) : show(m.left)} dot={short ? C.red : C.green} />
           <Row title="Deposit fees charged (Daya)" sub={'Today ' + ngn(m.feesToday) + '. Before Daya\'s own charge'} right={show(m.fees)} dot={C.violet} />
         </View>
       )}
@@ -247,7 +247,6 @@ function OverviewTab({ days, setDays, d }) {
   const usdItems = [['Dex fees', f.usd.dex, C.violet], ['Swap fees', f.usd.swap, C.blue], ['Send fees', f.usd.send, C.green]].filter((x) => x[1] > 0);
   return (
     <View>
-      <MoneyCard />
       <View style={s.chips}>{[[1, '24h'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']].map(([k, l]) => (<TouchableOpacity key={k} onPress={() => setDays(k)} style={[s.chip, days === k && s.chipOn]}><Text style={[s.chipText, days === k && { color: '#fff' }]}>{l}</Text></TouchableOpacity>))}</View>
       {d.capped ? <Text style={{ color: C.amber, fontSize: 12, marginBottom: 10 }}>This period is very large, so only the newest records are counted. Pick a shorter period for exact numbers.</Text> : null}
 
@@ -274,6 +273,7 @@ function OverviewTab({ days, setDays, d }) {
         <Tile index={4} label="Fees earned (naira)" value={Number(f.ngn.total) || 0} format={ngn} sub="Deposits + withdrawals" color={C.blue} />
       </View>
 
+      <MoneyCard />
       {d.wallets ? (
         <Card index={4} title="Wallets we pay from">
           <Row title="Payscribe wallet (bills)" sub={d.wallets.payscribeNgn == null ? 'Could not read it right now' : 'Bills are refused when this is lower than the amount'} right={d.wallets.payscribeNgn == null ? '-' : ngn(d.wallets.payscribeNgn)} dot={d.wallets.payscribeNgn != null && d.wallets.payscribeNgn >= 5000 ? C.green : C.red} />
