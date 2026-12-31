@@ -64,6 +64,12 @@ export default function BuyUsdt({ initialAmount }) {
     }
   };
 
+  // "UB3 fee: NGN 28\nNetwork fee: $0.20" -> one entry per fee
+  const feeRows = String((price && price.feeLabel) || '').replace(/NGN /g, '\u20A6').split('\n').map((line) => {
+    const i = line.indexOf(': ');
+    return i < 0 ? { label: 'Fees', value: line } : { label: line.slice(0, i), value: line.slice(i + 2) };
+  });
+
   // success: the same tick, sound and receipt as the other payments
   const finish = async () => {
     setOpen(false);
@@ -80,7 +86,7 @@ export default function BuyUsdt({ initialAmount }) {
         { label: 'Paid', value: naira(total) },
         { label: 'Receiving', value: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' USDT' },
         { label: 'Network', value: 'BNB Chain' },
-        { label: 'Fees', value: price.feeLabel.replace(/NGN /g, '\u20A6') },
+        ...feeRows,
       ],
       date: new Date().toISOString(),
       status: 'success',
@@ -223,7 +229,15 @@ export default function BuyUsdt({ initialAmount }) {
                 <View style={s.card}>
                   {row('Rate', '$1 = ' + naira(price.ngnPerUsd))}
                   {row('Amount', naira(price.amountNgn))}
-                  {row('Fees (included)', price.feeLabel.replace(/NGN /g, '\u20A6'))}
+                  <View style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                    <Text style={[s.label, { fontWeight: '700' }]}>Fees (included)</Text>
+                    {feeRows.map((x) => (
+                      <View key={x.label} style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, paddingLeft: 12 }}>
+                        <Text style={s.label}>{x.label}</Text>
+                        <Text style={[s.value, { fontWeight: '600' }]}>{x.value}</Text>
+                      </View>
+                    ))}
+                  </View>
                   {row('Total from balance', naira(total), true)}
                 </View>
                 <Text style={[s.label, { textAlign: 'center', marginTop: 12, color: short ? '#ef4444' : colors.textSecondary }]}>{short ? 'Not enough balance. You have ' + naira(balance) : 'Balance: ' + naira(balance)}</Text>
