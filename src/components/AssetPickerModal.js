@@ -143,7 +143,7 @@ export default function AssetPickerModal({ visible, onClose, onSelect, assets = 
                 item={item}
                 index={index}
                 styles={styles}
-                onPress={() => { onSelect(item.symbol); onClose(); }}
+                onPress={() => { onSelect(item.symbol, item.chainId); onClose(); }}
               />
             )}
           />

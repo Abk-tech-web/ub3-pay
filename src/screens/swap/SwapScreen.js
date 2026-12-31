@@ -150,6 +150,8 @@ export default function SwapScreen({ navigation, route }) {
   }, [amount, sellSymbol, buySymbol, sellChain, buyChain]);
 
   const chainMatch = (id, want) => { const k = String(id == null ? '' : id).toLowerCase().replace(/[^a-z0-9]/g, ''); const w = String(want || '').toLowerCase(); if (k === w) return true; if (w === 'solana') return k.indexOf('sol') === 0; if (w === 'base') return k.indexOf('base') >= 0 || /8453$/.test(k); if (w === 'bsc') return k === 'bsc' || k.indexOf('bnb') >= 0 || k.indexOf('binance') >= 0 || /(^|[^0-9])56$/.test(k) || k === '56'; if (w === 'arbitrum') return k.indexOf('arb') >= 0 || /42161$/.test(k); if (w === 'optimism') return k.indexOf('opt') >= 0 || /(^|[^0-9])10$/.test(k) || k === '10'; if (w === 'robinhood') return k.indexOf('robinhood') >= 0 || /4663$/.test(k); return false; };
+  // the network of the row picked in the token list ('' = keep the normal default)
+  const netOf = (symbol, chainId) => (NETS[symbol] || []).find((n) => chainMatch(chainId, n)) || '';
   const SWAP_CHAIN = { SOL: 'solana', BNB: 'bsc', ETH: 'base', USDC: 'solana', USDT: 'solana' };
   const sellAsset = (c2cOk || (ngnSellOk && !!sellNets))
     ? assets.find((a) => a.symbol === sellSymbol && chainMatch(a.chainId, sellChain || SWAP_CHAIN[sellSymbol]))
@@ -247,7 +249,7 @@ export default function SwapScreen({ navigation, route }) {
           <SwapToggle
             colors={colors}
             styles={styles}
-            onPress={() => { const s = sellSymbol; setSellSymbol(buySymbol); setBuySymbol(s); setAmount(''); setQuote(null); }}
+            onPress={() => { const s = sellSymbol; setSellSymbol(buySymbol); setBuySymbol(s); setSellNet(buyChain); setBuyNet(sellChain); setAmount(''); setQuote(null); }}
           />
 
           <Reveal index={1} style={[styles.card, !!quote && { borderWidth: 1, borderColor: '#34D399' }]}>
@@ -373,14 +375,14 @@ export default function SwapScreen({ navigation, route }) {
       <AssetPickerModal
         visible={pickerFor === 'sell'}
         onClose={() => setPickerFor(null)}
-        onSelect={(symbol) => setSellSymbol(symbol)}
+        onSelect={(symbol, chainId) => { setSellSymbol(symbol); setSellNet(netOf(symbol, chainId)); }}
         assets={swapAssets}
         pinnedSymbol="USDT"
       />
       <AssetPickerModal
         visible={pickerFor === 'buy'}
         onClose={() => setPickerFor(null)}
-        onSelect={(symbol) => setBuySymbol(symbol)}
+        onSelect={(symbol, chainId) => { setBuySymbol(symbol); setBuyNet(netOf(symbol, chainId)); }}
         assets={swapAssets}
         includeNgn
       />
