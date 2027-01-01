@@ -47,6 +47,10 @@ export default function VerifyEmailScreen({ route }) {
   const onSend = async () => {
     setSending(true);
     setError('');
+    // wake the server and ride out a weak connection before asking for the code
+    for (let i = 0; i < 3; i++) {
+      try { await fetch(API_BASE + '/'); break; } catch (e) { await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+    }
     try {
       const res = await fetch(API_BASE + '/auth/send-otp', {
         method: 'POST',
