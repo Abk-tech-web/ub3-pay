@@ -210,8 +210,8 @@ export default function VerifyBvnScreen({ navigation }) {
       const state = out && out.status;
       if (state === 'capture' || state === 'waiting' || state === 'pending') {
         setPhase(null);
-        setSelfie({ url: out.captureUrl || null });
-        setSelfieNote(state === 'pending' ? 'Your account number is being prepared.' : '');
+        setSelfie({ url: out.captureUrl || null, pending: state === 'pending' });
+        setSelfieNote(state === 'pending' ? 'Your account number is being prepared.' : out.captureUrl ? '' : 'Daya has not opened the camera check yet. Wait a few minutes, then tap "Get a new liveness link".');
         return;
       }
       await finish();
@@ -247,6 +247,15 @@ export default function VerifyBvnScreen({ navigation }) {
     } finally {
       setChecking(false);
     }
+  };
+
+  // ask for a fresh check; if the details are no longer on screen, go back to the form
+  const newLink = () => {
+    if (submitting) return;
+    setSelfieNote('');
+    if (stepOk.every(Boolean)) { onSubmit(); return; }
+    setSelfie(null);
+    setStep(0);
   };
 
   const onNext = () => {
@@ -364,9 +373,15 @@ export default function VerifyBvnScreen({ navigation }) {
                   <Ionicons name="open-outline" size={18} color="#fff" style={{ marginLeft: 8 }} />
                 </Pressable>
               ) : null}
+              {!selfie.url && !selfie.pending ? (
+                <Pressable style={styles.bigBtn} onPress={newLink} disabled={submitting}>
+                  <Text style={styles.bigBtnText}>{submitting ? 'Please wait...' : 'Get a new liveness link'}</Text>
+                </Pressable>
+              ) : null}
               <Pressable style={styles.checkBtn} onPress={checkSelfie} disabled={checking}>
                 <Text style={styles.checkBtnText}>{checking ? 'Checking...' : 'Check my liveness'}</Text>
               </Pressable>
+              {submitError ? <Text style={[styles.liveText, { marginTop: 14, textAlign: 'center', color: '#EF4444' }]}>{submitError}</Text> : null}
               {selfieNote ? <Text style={[styles.liveText, { marginTop: 14, textAlign: 'center' }]}>{selfieNote}</Text> : null}
             </View>
           ) : null}
