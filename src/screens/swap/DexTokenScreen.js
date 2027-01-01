@@ -10,7 +10,6 @@ import { Glow } from '../../components/PinParts';
 import PriceLine from '../../components/dex/PriceLine';
 import PriceCandles from '../../components/dex/PriceCandles';
 import TradeSheet from '../../components/dex/TradeSheet';
-import NairaBuy from '../../components/dex/NairaBuy';
 import Holders from '../../components/dex/Holders';
 import EvmHolders from '../../components/dex/EvmHolders';
 import PnlShare from '../../components/dex/PnlCard';
@@ -269,8 +268,6 @@ export default function DexTokenScreen({ route, navigation }) {
 
         </PageIn>
       </ScrollView>
-
-      {token && loaded ? <NairaBuy token={token} chain={chain} onDone={done} /> : null}
 
       {token && token.blocked ? (
         <View style={styles.bar}>

@@ -12,6 +12,8 @@ import { quoteDex, executeDex, createLimit, formatPrice } from '../../services/d
 import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
+import NairaPane from './NairaPane';
+import { nairaDexStatus } from '../../services/nairaDexService';
 import { FlashPrice, Burst } from './live';
 import { Shimmer, SegTabs, SheetGlow, DistanceMeter, Ticket } from './trade';
 
@@ -25,6 +27,7 @@ const BUY_DROPS = [[-5, '-5%'], [-10, '-10%'], [-20, '-20%'], [-30, '-30%'], [-5
 const SELL_RISES = [[10, '+10%'], [25, '+25%'], [50, '+50%'], [100, '2\u00D7'], [200, '3\u00D7'], [400, '5\u00D7'], [900, '10\u00D7']];
 const DAYS = [[1, '1 day'], [7, '7 days'], [30, '30 days']];
 const STABLES = ['USDC', 'USDT'];
+const NAIRA_CHAINS = ['solana', 'bsc', 'base'];
 const MESSAGES = {
   below_minimum: 'This is below the smallest trade allowed.',
   sign_failed: 'Your wallet could not sign this trade. Try again.',
@@ -196,6 +199,14 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     return () => clearTimeout(t);
   }, [busyElsewhere]);
   const hasAmount = usdAmt > 0 || value > 0;
+  // Naira as a way to pay: shown only when the server allows it for this account
+  const [ngn, setNgn] = useState(null);
+  useEffect(() => {
+    if (!visible || side !== 'buy' || NAIRA_CHAINS.indexOf(chain) < 0) return;
+    nairaDexStatus().then(setNgn).catch(() => {});
+  }, [visible, side, chain]);
+  const nairaOn = buying && !ownWallet && NAIRA_CHAINS.indexOf(chain) >= 0 && !!(ngn && ngn.enabled);
+  const inNaira = nairaOn && !limitMode && paySym === 'NGN';
   const price = token.usdPrice || 0;
   const target = parseFloat(lTarget) || 0;
   const lValue = lAll ? holding : parseFloat(lAmount) || 0;
@@ -227,7 +238,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
 
   // Quote as the person types (market tab).
   useEffect(() => {
-    if (!visible || limitMode || receipt || needsAccept || !hasAmount || over || busyElsewhere) { setLoading(false); return undefined; }
+    if (!visible || limitMode || paySym === 'NGN' || receipt || needsAccept || !hasAmount || over || busyElsewhere) { setLoading(false); return undefined; }
     const id = ++seq.current;
     setLoading(true);
     const t = setTimeout(() => {
@@ -405,7 +416,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         </View>
         <Pressable onPress={onClose} hitSlop={12} style={styles.close}><Feather name="x" size={18} color={p.sub} /></Pressable>
       </View>
-      <SegTabs items={[['market', 'Market'], ['limit', 'Limit order']].filter(([k]) => k === 'market' || !ownWallet)} value={mode} onChange={(k) => { setMode(k); setError(''); }} p={p} accent={buying ? UP : DOWN} />
+      <SegTabs items={[['market', 'Market'], ['limit', 'Limit order']].filter(([k]) => k === 'market' || !ownWallet)} value={mode} onChange={(k) => { setMode(k); setError(''); if (k === 'limit' && paySym === 'NGN') setPaySym(PAYS[0]); }} p={p} accent={buying ? UP : DOWN} />
     </View>
   );
 
@@ -413,7 +424,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     <View style={styles.payRow}>
       <Text style={styles.dim}>{buying ? 'Pay with' : 'Receive in'}</Text>
       <View style={styles.segment}>
-        {PAYS.map((s) => (
+        {(nairaOn && !limitMode ? ['NGN'].concat(PAYS) : PAYS).map((s) => (
           <Pressable key={s} onPress={() => { clear(); setPaySym(s); if (buying) { setAmount(''); setUsdAmt(0); setSellAll(false); setLAmount(''); setLAll(false); } }} style={[styles.segItem, paySym === s && { backgroundColor: c.violet }]}>
             <Text style={[styles.segText, paySym === s && { color: '#fff' }]}>{s}</Text>
           </Pressable>
@@ -595,6 +606,16 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
           </Text>
           {keypad}
           {cta(limitOk, submit, limitText)}
+        </Rise>
+      </View>
+    );
+  } else if (inNaira) {
+    body = (
+      <View>
+        {head}
+        <Rise k="naira">
+          {paySwitch}
+          <NairaPane token={token} chain={chain} slippageBps={slip} balance={ngn.balance} ui={{ p, styles, Card, Key }} onClose={onClose} onDone={onDone} />
         </Rise>
       </View>
     );
