@@ -13,9 +13,9 @@ const PIN_CODES = ['PIN_INVALID', 'PIN_LOCKED', 'PIN_NOT_SET', 'PIN_REQUIRED'];
 const CHIPS = [1500, 5000, 10000, 20000];
 const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const NETS = [
+  { key: 'usdt_solana', asset: 'USDT', name: 'Solana' },
   { key: 'usdt_bsc', asset: 'USDT', name: 'BNB Chain' },
   { key: 'usdc_solana', asset: 'USDC', name: 'Solana' },
-  { key: 'usdt_solana', asset: 'USDT', name: 'Solana' },
   { key: 'usdc_base', asset: 'USDC', name: 'Base' },
   { key: 'sol_solana', asset: 'SOL', name: 'Solana' },
   { key: 'bnb_bsc', asset: 'BNB', name: 'BNB Chain' },
@@ -68,7 +68,7 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
   const start = () => {
     setOpen(true);
     const n = typedNaira();
-    if (n > 0 && stage !== 'progress') { setStage('amount'); setAmount(String(n)); if (nets.length === 1) review(n); }
+    if (n > 0 && stage !== 'progress') { setStage('amount'); setAmount(String(n)); review(n); }
   };
 
   // closing forgets everything, unless money has already been sent and we are waiting for the USDT
