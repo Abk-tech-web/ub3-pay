@@ -12,6 +12,12 @@ import { apiPost } from '../services/api';
 const PIN_CODES = ['PIN_INVALID', 'PIN_LOCKED', 'PIN_NOT_SET', 'PIN_REQUIRED'];
 const CHIPS = [1500, 5000, 10000, 20000];
 const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const NETS = [
+  { key: 'usdt_bsc', asset: 'USDT', name: 'BNB Chain' },
+  { key: 'usdc_solana', asset: 'USDC', name: 'Solana' },
+  { key: 'usdt_solana', asset: 'USDT', name: 'Solana' },
+  { key: 'usdc_base', asset: 'USDC', name: 'Base' },
+];
 
 export default function BuyUsdt({ initialAmount }) {
   const { colors } = useTheme();
@@ -20,6 +26,8 @@ export default function BuyUsdt({ initialAmount }) {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState('amount');
   const [amount, setAmount] = useState('');
+  const [netKey, setNetKey] = useState('usdt_bsc');
+  const net = NETS.find((x) => x.key === netKey) || NETS[0];
   const [price, setPrice] = useState(null);
   const [orderId, setOrderId] = useState('');
   const [state, setState] = useState('waiting');
@@ -84,14 +92,14 @@ export default function BuyUsdt({ initialAmount }) {
     await new Promise((r) => setTimeout(r, 1300));
     navigation.navigate('TransactionReceipt', {
       amountPrefix: '+ ',
-      amount: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' USDT',
-      topRightLabel: 'Buy USDT',
+      amount: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' ' + net.asset,
+      topRightLabel: 'Buy ' + net.asset,
       topRightIcon: 'swap-horizontal-outline',
       rows: [
-        { label: 'Type', value: 'Buy USDT' },
+        { label: 'Type', value: 'Buy ' + net.asset },
         { label: 'Paid', value: naira(total) },
-        { label: 'Receiving', value: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' USDT' },
-        { label: 'Network', value: 'BNB Chain' },
+        { label: 'Receiving', value: (received && received.actual ? '' : 'About ') + (received ? received.usdt : price.usdt) + ' ' + net.asset },
+        { label: 'Network', value: net.name },
         ...feeRows,
       ],
       date: new Date().toISOString(),
@@ -110,7 +118,7 @@ export default function BuyUsdt({ initialAmount }) {
   // start preparing the order while the PIN is being typed
   const prepare = () => {
     if (!order.current) {
-      order.current = apiPost('/buy-usdt/create', { amountNgn: price.amountNgn });
+      order.current = apiPost('/buy-usdt/create', { amountNgn: price.amountNgn, net: netKey });
       order.current.catch(() => {});
     }
     return order.current;
@@ -124,7 +132,7 @@ export default function BuyUsdt({ initialAmount }) {
     setErr('');
     try {
       const mine = session.current;
-      const p = await apiPost('/buy-usdt/quote', { amountNgn: value });
+      const p = await apiPost('/buy-usdt/quote', { amountNgn: value, net: netKey });
       if (mine !== session.current) return;
       setPrice(p);
       order.current = null;
@@ -208,12 +216,20 @@ export default function BuyUsdt({ initialAmount }) {
               {stage === 'review' ? (
                 <Pressable onPress={() => { setStage('amount'); setErr(''); }} hitSlop={12}><Feather name="arrow-left" size={22} color={colors.textPrimary} /></Pressable>
               ) : <View style={{ width: 22 }} />}
-              <Text style={s.title}>{stage === 'review' ? 'Confirm purchase' : stage === 'progress' ? (done ? 'Purchase complete' : 'Processing') : 'Buy USDT'}</Text>
+              <Text style={s.title}>{stage === 'review' ? 'Confirm purchase' : stage === 'progress' ? (done ? 'Purchase complete' : 'Processing') : 'Buy ' + net.asset}</Text>
               <Pressable onPress={close} hitSlop={12}><Feather name="x" size={22} color={colors.textSecondary} /></Pressable>
             </View>
 
             {stage === 'amount' ? (
               <View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18 }}>
+                  {NETS.map((x) => (
+                    <Pressable key={x.key} onPress={() => { setNetKey(x.key); setErr(''); }} style={{ width: '48%', marginHorizontal: '1%', marginBottom: 8, paddingVertical: 10, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: netKey === x.key ? colors.violet : colors.border, backgroundColor: netKey === x.key ? colors.violet : 'transparent' }}>
+                      <Text style={{ color: netKey === x.key ? '#fff' : colors.textPrimary, fontSize: 13, fontWeight: '800' }}>{x.asset}</Text>
+                      <Text style={{ color: netKey === x.key ? 'rgba(255,255,255,0.8)' : colors.textSecondary, fontSize: 11 }}>{x.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 26 }}>
                   <Text style={{ color: colors.textSecondary, fontSize: 30, fontWeight: '700', marginRight: 6 }}>{'\u20A6'}</Text>
                   <TextInput value={amount} onChangeText={(v) => { setAmount(v.replace(/[^0-9]/g, '')); setErr(''); }} keyboardType="number-pad" placeholder="1500" placeholderTextColor={colors.textSecondary}
@@ -233,7 +249,7 @@ export default function BuyUsdt({ initialAmount }) {
 
             {stage === 'review' && price ? (
               <View>
-                {hero('YOU GET ABOUT', price.usdt + ' USDT', 'on BNB Chain')}
+                {hero('YOU GET ABOUT', price.usdt + ' ' + net.asset, 'on ' + net.name)}
                 <View style={s.card}>
                   {row('Rate', '$1 = ' + naira(price.ngnPerUsd))}
                   {row('Amount', naira(price.amountNgn))}
@@ -255,11 +271,11 @@ export default function BuyUsdt({ initialAmount }) {
 
             {stage === 'progress' && price ? (
               <View>
-                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', (received ? received.usdt : price.usdt) + ' USDT', naira(total) + ' from your balance')}
+                {hero(done ? 'ON THE WAY TO YOUR WALLET' : 'YOU ARE BUYING', (received ? received.usdt : price.usdt) + ' ' + net.asset, naira(total) + ' from your balance')}
                 <View style={[s.card, { paddingVertical: 8 }]}>
                   {step(!paying, paying, paying ? 'Paying from your UB3 Pay balance' : 'Paid from your UB3 Pay balance')}
                   {step(state === 'processing' || done, !paying && state === 'waiting', 'Confirming payment')}
-                  {step(done, state === 'processing', 'Sending USDT to your BNB Chain wallet')}
+                  {step(done, state === 'processing', 'Sending ' + net.asset + ' to your ' + net.name + ' wallet')}
                 </View>
                 {state === 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>This purchase is being reviewed. Support will help you.</Text> : null}
                 {!done && state !== 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}

@@ -9,6 +9,7 @@ import { Glow } from '../PinParts';
 import { Coin, INK, GOLD, num, UP, DOWN } from './kit';
 import WalletIcon3D from './WalletIcon3D';
 import { CountUp, Drift, RowIn } from './live';
+import useNgnRate from '../../hooks/useNgnRate';
 
 const serif = { fontWeight: '800', letterSpacing: -0.3 };
 
@@ -20,6 +21,7 @@ const signed = (n) => {
   const v = Math.abs(n || 0);
   return (n < 0 ? '-' : '+') + '$' + (v > 0 && v < 0.01 ? v.toFixed(4) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 };
+const naira = (v) => '\u20A6' + Number(v || 0).toLocaleString('en-NG', { maximumFractionDigits: Math.abs(v || 0) < 100 ? 2 : 0 });
 const pctText = (n) => (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%';
 
 function AddressChip({ address, label = 'Solana wallet', styles, colors }) {
@@ -41,6 +43,10 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
   const { colors } = useTheme();
   const styles = getStyles(colors);
   const [sort, setSort] = useState('value');
+  // naira is the main figure; until the rate loads, dollars are shown
+  const rate = useNgnRate();
+  const main = (v) => (rate ? naira((v || 0) * rate) : money(v));
+  const gain = (n) => (rate ? (n < 0 ? '-' : '+') + naira(Math.abs(n || 0) * rate) : signed(n));
 
   const sum = tokens.reduce((s, t) => s + (t.valueUsd || 0), 0) || 0;
   const tracked = tokens.filter((t) => t.pnlUsd != null);
@@ -81,12 +87,13 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
           </View>
         </View>
         <Text style={styles.heroLabel}>Total value</Text>
-        <CountUp value={total != null ? total : sum} format={money} style={[styles.heroValue, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
+        <CountUp value={total != null ? total : sum} format={main} style={[styles.heroValue, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
+        {rate ? <Text style={styles.heroNote}>{'\u2248 ' + money(total != null ? total : sum)}</Text> : null}
         {tracked.length ? (
           <View style={styles.pnlLine}>
             <View style={[styles.pnlPill, { backgroundColor: win ? 'rgba(52,211,153,0.16)' : 'rgba(251,113,133,0.16)' }]}>
               <Feather name={win ? 'trending-up' : 'trending-down'} size={14} color={win ? '#34D399' : '#FB7185'} />
-              <Text style={[styles.pnlText, { color: win ? '#34D399' : '#FB7185' }]}>{signed(pnlUsd)}{pnlPct != null ? '  (' + pctText(pnlPct) + ')' : ''}</Text>
+              <Text style={[styles.pnlText, { color: win ? '#34D399' : '#FB7185' }]}>{gain(pnlUsd)}{pnlPct != null ? '  (' + pctText(pnlPct) + ')' : ''}</Text>
             </View>
             <Text style={styles.heroNote}>your profit since you bought</Text>
           </View>
@@ -163,7 +170,8 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
                 <Text style={styles.sub} numberOfLines={1}>{num(t.holding)} {t.symbol}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={[styles.value, serif]}>{money(t.valueUsd)}</Text>
+                <Text style={[styles.value, serif]}>{main(t.valueUsd)}</Text>
+                {rate ? <Text style={styles.sub}>{'\u2248 ' + money(t.valueUsd)}</Text> : null}
                 <Text style={styles.sub}>{share.toFixed(share < 10 ? 1 : 0)}% of portfolio</Text>
               </View>
             </View>
@@ -173,7 +181,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
                 <View style={[styles.badge, { backgroundColor: up ? 'rgba(16,185,129,0.14)' : 'rgba(244,63,94,0.14)' }]}>
                   <Feather name={up ? 'arrow-up-right' : 'arrow-down-right'} size={13} color={tone} />
                   <Text style={[styles.badgeText, { color: tone }]}>{pctText(t.pnlPct)}</Text>
-                  {t.pnlUsd != null ? <Text style={[styles.badgeText, { color: tone, opacity: 0.85 }]}>{signed(t.pnlUsd)}</Text> : null}
+                  {t.pnlUsd != null ? <Text style={[styles.badgeText, { color: tone, opacity: 0.85 }]}>{gain(t.pnlUsd)}</Text> : null}
                 </View>
               ) : <Text style={styles.sub}>{t.quote ? 'In your wallet' : 'No buy record'}</Text>}
               {t.quote ? null : <View style={styles.more}><Text style={styles.moreText}>PnL card</Text><Feather name="chevron-right" size={15} color={colors.violet} /></View>}

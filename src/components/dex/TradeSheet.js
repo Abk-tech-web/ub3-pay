@@ -13,6 +13,7 @@ import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
 import NairaPane from './NairaPane';
+import NairaSellPane from './NairaSellPane';
 import { nairaDexStatus } from '../../services/nairaDexService';
 import { FlashPrice, Burst } from './live';
 import { Shimmer, SegTabs, SheetGlow, DistanceMeter, Ticket } from './trade';
@@ -202,10 +203,10 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   // Naira as a way to pay: shown only when the server allows it for this account
   const [ngn, setNgn] = useState(null);
   useEffect(() => {
-    if (!visible || side !== 'buy' || NAIRA_CHAINS.indexOf(chain) < 0) return;
+    if (!visible || NAIRA_CHAINS.indexOf(chain) < 0) return;
     nairaDexStatus().then(setNgn).catch(() => {});
   }, [visible, side, chain]);
-  const nairaOn = buying && !ownWallet && NAIRA_CHAINS.indexOf(chain) >= 0 && !!(ngn && ngn.enabled);
+  const nairaOn = !ownWallet && NAIRA_CHAINS.indexOf(chain) >= 0 && !!(ngn && ngn.enabled) && (buying || (!!ngn.sell && chain !== 'base'));
   const inNaira = nairaOn && !limitMode && paySym === 'NGN';
   const price = token.usdPrice || 0;
   const target = parseFloat(lTarget) || 0;
@@ -606,6 +607,17 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
           </Text>
           {keypad}
           {cta(limitOk, submit, limitText)}
+        </Rise>
+      </View>
+    );
+  } else if (inNaira && !buying) {
+    body = (
+      <View>
+        {head}
+        <Rise k="nairaSell">
+          {paySwitch}
+          {slipBlock}
+          <NairaSellPane token={token} chain={chain} holding={holding} slippageBps={slip} ui={{ p, styles, Card }} onClose={onClose} onDone={onDone} />
         </Rise>
       </View>
     );

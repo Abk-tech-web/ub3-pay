@@ -10,6 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Coin, GOLD, serif } from './kit';
 import { formatCompact } from '../../services/dexService';
 import useUb3Id from '../../hooks/useUb3Id';
+import useNgnRate from '../../hooks/useNgnRate';
+import { apiGet } from '../../services/api';
 
 const GAIN = '#34D399';
 const LOSS = '#FB7185';
@@ -18,6 +20,8 @@ function usd(n) {
   const v = Math.abs(n);
   return (n < 0 ? '-' : '+') + '$' + (v < 0.01 && v > 0 ? v.toFixed(4) : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
+const ngn = (v) => '\u20A6' + Math.abs(v).toLocaleString('en-NG', { maximumFractionDigits: Math.abs(v) < 100 ? 2 : 0 });
+const signedNgn = (n, r) => (n < 0 ? '-' : '+') + ngn(n * r);
 const percent = (n) => (n == null ? '-' : (n < 0 ? '-' : '+') + Math.abs(n).toFixed(2) + '%');
 const money = (n) => (n == null ? '-' : '$' + (n < 0.01 && n > 0 ? n.toFixed(4) : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
 
@@ -38,12 +42,14 @@ function heldText(card) {
 }
 
 // The card people share. It is drawn on its own so it looks the same on every phone.
-export function PnlCardView({ card, showUsd, viewer, hideAmt }) {
+export function PnlCardView({ card, showUsd, viewer, hideAmt, rate, refCode }) {
   const held = heldText(card);
   const win = (card.pnlUsd || 0) >= 0;
   const tone = win ? GAIN : LOSS;
-  const big = showUsd && !hideAmt ? usd(card.pnlUsd || 0) : percent(card.pnlPct);
-  const small = showUsd ? percent(card.pnlPct) : usd(card.pnlUsd || 0);
+  // rate set = the card is shown in naira
+  const amountText = rate ? signedNgn(card.pnlUsd || 0, rate) : usd(card.pnlUsd || 0);
+  const big = showUsd && !hideAmt ? amountText : percent(card.pnlPct);
+  const small = showUsd ? percent(card.pnlPct) : amountText;
   const date = new Date(card.at || Date.now()).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <LinearGradient colors={['#140A30', '#2A1268', '#3B1A8C']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
@@ -72,7 +78,7 @@ export function PnlCardView({ card, showUsd, viewer, hideAmt }) {
       ) : null}
 
       <View style={styles.stats}>
-        {hideAmt ? null : <View style={styles.stat}><Text style={styles.dim}>Bought</Text><Text style={styles.value}>{money(card.boughtUsd)}</Text></View>}
+        {hideAmt ? null : <View style={styles.stat}><Text style={styles.dim}>Bought</Text><Text style={styles.value}>{rate && card.boughtUsd != null ? ngn(card.boughtUsd * rate) : money(card.boughtUsd)}</Text></View>}
         <View style={styles.stat}><Text style={styles.dim}>Entry MC</Text><Text style={styles.value}>{card.entryMcap ? formatCompact(card.entryMcap) : '-'}</Text></View>
         <View style={styles.stat}><Text style={styles.dim}>{card.exitLabel || 'Exit MC'}</Text><Text style={styles.value}>{card.exitMcap ? formatCompact(card.exitMcap) : '-'}</Text></View>
       </View>
@@ -97,6 +103,12 @@ export function PnlCardView({ card, showUsd, viewer, hideAmt }) {
           <Text style={styles.brandText}>UB3 Pay</Text>
         </View>
       </View>
+      {refCode ? (
+        <View style={styles.refRow}>
+          <Text style={styles.dim}>Join UB3 Pay with my code</Text>
+          <Text style={styles.refCode}>{refCode}</Text>
+        </View>
+      ) : null}
     </LinearGradient>
   );
 }
@@ -104,7 +116,12 @@ export function PnlCardView({ card, showUsd, viewer, hideAmt }) {
 // Card, a dollar or percent switch, and a share button.
 export default function PnlShare({ card }) {
   const p = usePalette();
-  const [showUsd, setShowUsd] = useState(true);
+  const [unit, setUnit] = useState('ngn');
+  const liveRate = useNgnRate();
+  const showUsd = unit !== 'pct';
+  const rate = unit === 'ngn' ? liveRate : 0;
+  const [refCode, setRefCode] = useState('');
+  React.useEffect(() => { apiGet('/referral/me').then((d) => setRefCode((d && d.code) || '')).catch(() => {}); }, []);
   const [hideAmt, setHideAmt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -164,13 +181,13 @@ export default function PnlShare({ card }) {
   return (
     <View>
       <ViewShot ref={shot} options={{ format: 'png', quality: 1, result: 'tmpfile' }} style={{ borderRadius: 26, overflow: 'hidden' }}>
-        <PnlCardView card={card} showUsd={showUsd} viewer={viewer} hideAmt={hideAmt} />
+        <PnlCardView card={card} showUsd={showUsd} viewer={viewer} hideAmt={hideAmt} rate={rate} refCode={refCode} />
       </ViewShot>
       <View style={styles.controls}>
         <View style={[styles.switch, { borderColor: p.keyEdge, backgroundColor: p.keyFill }]}>
-          {[['Dollars', true], ['Percent', false]].map(([label, on]) => (
-            <Pressable key={label} onPress={() => setShowUsd(on)} style={[styles.switchItem, showUsd === on && { backgroundColor: p.colors.violet }]}>
-              <Text style={[styles.switchText, { color: showUsd === on ? '#fff' : p.sub }]}>{label}</Text>
+          {[['Naira', 'ngn'], ['Dollars', 'usd'], ['Percent', 'pct']].map(([label, k]) => (
+            <Pressable key={k} onPress={() => setUnit(k)} style={[styles.switchItem, unit === k && { backgroundColor: p.colors.violet }]}>
+              <Text style={[styles.switchText, { color: unit === k ? '#fff' : p.sub }]}>{label}</Text>
             </Pressable>
           ))}
         </View>
@@ -232,6 +249,8 @@ const styles = StyleSheet.create({
   logoPlate: { width: 28, height: 28, borderRadius: 9, backgroundColor: '#fff', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   logo: { width: 28, height: 28 },
   brandText: { color: '#fff', fontSize: 14, fontWeight: '800', letterSpacing: 0.3 },
+  refRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(125,211,252,0.3)', backgroundColor: 'rgba(125,211,252,0.08)' },
+  refCode: { color: GOLD, fontSize: 15, fontWeight: '900', letterSpacing: 1.5 },
   plate: { backgroundColor: '#000', borderRadius: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 6, paddingVertical: 2 },
   plateImg: { width: 78, height: 36 },
   note: { fontSize: 12, marginTop: 8, textAlign: 'center' },
