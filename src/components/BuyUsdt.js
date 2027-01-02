@@ -17,6 +17,8 @@ const NETS = [
   { key: 'usdc_solana', asset: 'USDC', name: 'Solana' },
   { key: 'usdt_solana', asset: 'USDT', name: 'Solana' },
   { key: 'usdc_base', asset: 'USDC', name: 'Base' },
+  { key: 'sol_solana', asset: 'SOL', name: 'Solana' },
+  { key: 'bnb_bsc', asset: 'BNB', name: 'BNB Chain' },
 ];
 
 export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
@@ -53,7 +55,7 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
 
   useEffect(() => {
     if (stage !== 'progress' || paying || !orderId || state === 'completed') return undefined;
-    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => { if (r.status === 'completed') setReceived(r); setState(r.status); }).catch(() => {}); }, 3000);
+    const t = setInterval(() => { apiPost('/buy-usdt/status', { orderId: orderId }).then((r) => { if (r.status === 'completed' || r.status === 'kept') setReceived(r); setState(r.status); }).catch(() => {}); }, 3000);
     return () => clearInterval(t);
   }, [stage, paying, orderId, state]);
 
@@ -278,8 +280,9 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
                   {step(state === 'processing' || done, !paying && state === 'waiting', 'Confirming payment')}
                   {step(done, state === 'processing', 'Sending ' + net.asset + ' to your ' + net.name + ' wallet')}
                 </View>
+                {state === 'kept' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>The swap did not go through. Your money is safe in your wallet as a stablecoin. Swap it on the Swap page.</Text> : null}
                 {state === 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center', color: '#f59e0b' }]}>This purchase is being reviewed. Support will help you.</Text> : null}
-                {!done && state !== 'review' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}
+                {!done && state !== 'review' && state !== 'kept' ? <Text style={[s.label, { marginTop: 12, textAlign: 'center' }]}>You can close this. We will notify you.</Text> : null}
                 {button('Close', close)}
               </View>
             ) : null}
