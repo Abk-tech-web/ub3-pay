@@ -203,7 +203,7 @@ export default function SwapScreen({ navigation, route }) {
           </View>
           <View style={styles.ratePill}>
             <PulseDot color="#34D399" size={5} />
-            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Buy USDT with Naira' : needStable ? 'Swap to USDT first' : rateText}</Text>
+            <Text style={styles.rateText} numberOfLines={1}>{ngnPair ? 'Buy ' + (buySymbol === 'USDC' ? 'USDC' : 'USDT') + ' with Naira' : needStable ? 'Swap to USDT first' : rateText}</Text>
           </View>
         </LinearGradient>
 
@@ -292,10 +292,10 @@ export default function SwapScreen({ navigation, route }) {
             </View>
           ) : null}
 
-          {ngnPair ? (buySymbol === 'USDT' ? <BuyUsdt colors={colors} initialAmount={amount} /> : (
+          {ngnPair ? (buySymbol === 'USDT' || buySymbol === 'USDC' ? <BuyUsdt key={buySymbol} symbol={buySymbol} colors={colors} initialAmount={amount} /> : (
             <View style={styles.comingSoon}>
               <Feather name="info" size={16} color="#f59e0b" />
-              <Text style={styles.comingSoonText}>Choose USDT to buy with Naira.</Text>
+              <Text style={styles.comingSoonText}>Choose USDT or USDC to buy with Naira.</Text>
             </View>
           )) : null}
 

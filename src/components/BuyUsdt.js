@@ -19,15 +19,16 @@ const NETS = [
   { key: 'usdc_base', asset: 'USDC', name: 'Base' },
 ];
 
-export default function BuyUsdt({ initialAmount }) {
+export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
+  const nets = NETS.filter((x) => x.asset === symbol);
   const { colors } = useTheme();
   const { portfolio, adjustNgnBalance } = useWallet();
   const balance = Number(portfolio.ngnBalance || 0);
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState('amount');
   const [amount, setAmount] = useState('');
-  const [netKey, setNetKey] = useState('usdt_bsc');
-  const net = NETS.find((x) => x.key === netKey) || NETS[0];
+  const [netKey, setNetKey] = useState(nets[0].key);
+  const net = nets.find((x) => x.key === netKey) || nets[0];
   const [price, setPrice] = useState(null);
   const [orderId, setOrderId] = useState('');
   const [state, setState] = useState('waiting');
@@ -223,7 +224,7 @@ export default function BuyUsdt({ initialAmount }) {
             {stage === 'amount' ? (
               <View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18 }}>
-                  {NETS.map((x) => (
+                  {nets.map((x) => (
                     <Pressable key={x.key} onPress={() => { setNetKey(x.key); setErr(''); }} style={{ width: '48%', marginHorizontal: '1%', marginBottom: 8, paddingVertical: 10, borderRadius: 14, alignItems: 'center', borderWidth: 1, borderColor: netKey === x.key ? colors.violet : colors.border, backgroundColor: netKey === x.key ? colors.violet : 'transparent' }}>
                       <Text style={{ color: netKey === x.key ? '#fff' : colors.textPrimary, fontSize: 13, fontWeight: '800' }}>{x.asset}</Text>
                       <Text style={{ color: netKey === x.key ? 'rgba(255,255,255,0.8)' : colors.textSecondary, fontSize: 11 }}>{x.name}</Text>
