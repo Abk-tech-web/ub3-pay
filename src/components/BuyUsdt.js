@@ -68,7 +68,7 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
   const start = () => {
     setOpen(true);
     const n = typedNaira();
-    if (n > 0 && stage !== 'progress') { setStage('amount'); setAmount(String(n)); review(n); }
+    if (n > 0 && stage !== 'progress') { setStage('amount'); setAmount(String(n)); if (nets.length === 1) review(n); }
   };
 
   // closing forgets everything, unless money has already been sent and we are waiting for the USDT
