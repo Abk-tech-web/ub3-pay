@@ -46,6 +46,10 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
   const shown = useRef(false);
   const session = useRef(0);
   const [received, setReceived] = useState(null);
+  const [free, setFree] = useState(null);
+  useEffect(() => {
+    if (open) apiPost('/buy-usdt/free-left', {}).then(setFree).catch(() => {});
+  }, [open, stage, paying]);
 
   useEffect(() => {
     const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
@@ -227,9 +231,9 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(22,163,74,0.45)', backgroundColor: 'rgba(22,163,74,0.10)' }}>
                     <Feather name="gift" size={18} color="#16a34a" style={{ marginTop: 1, marginRight: 10 }} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '800' }}>3 free buys every day</Text>
+                      <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '800' }}>{!free ? '3 free buys every day' : free.left > 0 ? free.left + ' of ' + free.of + ' free buys left today' : 'Free buys used up for today'}</Text>
                       <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
-                        {'Zero network fee on buys up to $10, half fee up to $20. After your 3 daily buys, the normal $0.20 fee applies.' + (net.asset === 'SOL' ? ' The swap fee still applies to SOL.' : '')}
+                        {(free && free.left <= 0 ? 'The normal $0.20 network fee applies. You get new free buys after midnight.' : 'Zero network fee on buys up to $10, half fee up to $20. After your free buys, the normal $0.20 fee applies.') + (net.asset === 'SOL' ? ' The swap fee still applies to SOL.' : '')}
                       </Text>
                     </View>
                   </View>
