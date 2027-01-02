@@ -10,7 +10,7 @@ import { Burst } from './live';
 import { Shimmer } from './trade';
 import AmountInput from './AmountInput';
 
-const QUICK = [[2000, '\u20A62k'], [5000, '\u20A65k'], [15000, '\u20A615k'], [50000, '\u20A650k']];
+const QUICK = [[5000, '\u20A65k'], [10000, '\u20A610k'], [15000, '\u20A615k'], [50000, '\u20A650k']];
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['00', '0', 'del']];
 const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
@@ -165,7 +165,7 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
           </View>
         ) : null}
         <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 6 }, (error || over) && { color: DOWN }, quote && !error && { display: 'none' }]}>
-          {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A62,000.')}
+          {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A65,000.')}
         </Text>
       </View>
       <View style={[{ marginTop: 8 }, !!ui.typing && { display: 'none' }]}>
