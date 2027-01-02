@@ -15,6 +15,7 @@ import PnlShare from './PnlCard';
 import { lastSale, waitForSale } from './salePnl';
 import NairaPane from './NairaPane';
 import NairaSellPane from './NairaSellPane';
+import AmountInput from './AmountInput';
 import { nairaDexStatus } from '../../services/nairaDexService';
 import { FlashPrice, Burst } from './live';
 import { Shimmer, SegTabs, SheetGlow, DistanceMeter, Ticket } from './trade';
@@ -176,14 +177,28 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const [slip, setSlip] = useState(500);
   const [customOn, setCustomOn] = useState(false);
   const [customTxt, setCustomTxt] = useState('');
-  // tapping the amount opens the phone keyboard; our keypad steps aside while it is up
-  const [typing, setTyping] = useState(false);
-  const amountRef = React.useRef(null);
+  // while the phone keyboard is up our keypad steps aside, and the amount is scrolled into view
+  const [typing, setTyping] = useState(0); // the keyboard's height, 0 when it is down
+  const sheetRef = React.useRef(null);
+  const scrollRef = React.useRef(null);
+  const scrollY = React.useRef(0);
   useEffect(() => {
-    const sub = Keyboard.addListener('keyboardDidHide', () => { setTyping(false); if (amountRef.current) amountRef.current.blur(); });
-    return () => sub.remove();
+    const up = Keyboard.addListener('keyboardDidShow', (e) => setTyping((e && e.endCoordinates && e.endCoordinates.height) || 300));
+    const down = Keyboard.addListener('keyboardDidHide', () => setTyping(0));
+    return () => { up.remove(); down.remove(); };
   }, []);
-  useEffect(() => { if (!visible) setTyping(false); }, [visible]);
+  useEffect(() => { if (!visible) setTyping(0); }, [visible]);
+  const reveal = (node) => {
+    setTimeout(() => {
+      if (!node || !sheetRef.current || !scrollRef.current) return;
+      node.measureInWindow((x, y) => {
+        if (!sheetRef.current) return;
+        sheetRef.current.measureInWindow((sx, sy) => {
+          if (scrollRef.current) scrollRef.current.scrollTo({ y: Math.max(0, scrollY.current + (y - sy) - 130), animated: true });
+        });
+      });
+    }, 150);
+  };
 
   const buying = side === 'buy';
   const unit = buying ? paySym : token.symbol;
@@ -629,7 +644,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
           {paySwitch}
           <Text style={[styles.dim, { marginTop: 6, marginBottom: 8, lineHeight: 18 }]}>⚡ For a quicker sell, we recommend receiving {chain === 'solana' ? 'SOL or USDC' : PAYS.join(' or ')}. Naira takes a little longer because it swaps first.</Text>
           {slipBlock}
-          <NairaSellPane token={token} chain={chain} holding={holding} slippageBps={slip} ui={{ p, styles, Card }} onClose={onClose} onDone={onDone} />
+          <NairaSellPane token={token} chain={chain} holding={holding} slippageBps={slip} ui={{ p, styles, Card, reveal, typing }} onClose={onClose} onDone={onDone} />
         </Rise>
       </View>
     );
@@ -639,7 +654,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         {head}
         <Rise k="naira">
           {paySwitch}
-          <NairaPane token={token} chain={chain} slippageBps={slip} balance={ngn.balance} ui={{ p, styles, Card, Key }} onClose={onClose} onDone={onDone} />
+          <NairaPane token={token} chain={chain} slippageBps={slip} balance={ngn.balance} ui={{ p, styles, Card, Key, reveal, typing }} onClose={onClose} onDone={onDone} />
         </Rise>
       </View>
     );
@@ -664,23 +679,21 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             <View style={styles.cardHead}><Text style={styles.dim}>You pay</Text><Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text></View>
             <View style={styles.cardMain}>
               <View style={styles.coinChip}>{buying ? payCoin : tokenCoin}<Text style={styles.coinText}>{unit}</Text></View>
-              <TextInput
-                ref={amountRef}
-                value={usdAmt ? shownAmount : amount}
-                onFocus={() => { setTyping(true); if (usdAmt) edit(''); }}
-                onBlur={() => setTyping(false)}
-                onChangeText={(t) => {
+              <AmountInput
+                show={shownAmount}
+                raw={usdAmt ? '' : amount}
+                auto={buying && !preset}
+                reveal={reveal}
+                accent={c.violet}
+                style={[styles.amount, serif, over && { color: DOWN }, !amount && !usdAmt && { color: p.sub }]}
+                onStart={() => { if (usdAmt) edit(''); }}
+                onType={(t) => {
                   const bits = String(t).replace(/,/g, '.').replace(/[^0-9.]/g, '').split('.');
                   let v = bits.length > 1 ? (bits[0] || '0') + '.' + bits.slice(1).join('') : bits[0];
                   v = v.replace(/^0+(?=\d)/, '').slice(0, 15);
                   edit(v);
                   setError('');
                 }}
-                keyboardType="decimal-pad"
-                returnKeyType="done"
-                placeholder="0"
-                placeholderTextColor={p.sub}
-                style={[styles.amount, serif, { flex: 1, padding: 0 }, over && { color: DOWN }]}
               />
             </View>
             <Text style={[styles.dim, { textAlign: 'right', marginTop: 4, minHeight: 16 }]}>{usdIn}</Text>
@@ -730,11 +743,12 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       <Modal visible={visible && !busyElsewhere && !settling} transparent animationType="slide" onRequestClose={onClose}>
         <View style={styles.overlay}>
           <Pressable style={{ flex: 1 }} onPress={onClose} />
-          <View style={[styles.sheet, { borderColor: buying ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }]}>
+          <View ref={sheetRef} collapsable={false} style={[styles.sheet, { borderColor: buying ? 'rgba(16,185,129,0.5)' : 'rgba(244,63,94,0.5)' }]}>
             <View style={styles.grabber} />
             <SheetGlow color={buying ? UP : DOWN} />
-            <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
+            <ScrollView ref={scrollRef} onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16} bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
               {body}
+              {typing ? <View style={{ height: typing }} /> : null}
             </ScrollView>
           </View>
         </View>

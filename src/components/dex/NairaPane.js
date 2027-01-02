@@ -8,6 +8,7 @@ import { nairaDexQuote, nairaDexBuy, nairaDexOrder } from '../../services/nairaD
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import { Burst } from './live';
 import { Shimmer } from './trade';
+import AmountInput from './AmountInput';
 
 const QUICK = [[5000, '\u20A65k'], [10000, '\u20A610k'], [20000, '\u20A620k'], [50000, '\u20A650k']];
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['00', '0', 'del']];
@@ -136,7 +137,8 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
             <LinearGradient colors={['#10B981', '#047857']} style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }}>{'\u20A6'}</Text></LinearGradient>
             <Text style={styles.coinText}>NGN</Text>
           </View>
-          <Text style={[styles.amount, { flex: 1 }, over && { color: DOWN }, !amount && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{value ? value.toLocaleString('en-NG') : '0'}</Text>
+          <AmountInput show={value ? value.toLocaleString('en-NG') : '0'} raw={amount} decimal={false} auto reveal={ui.reveal} accent={p.colors.violet}
+            style={[styles.amount, over && { color: DOWN }, !amount && { color: p.sub }]} onType={(t) => type(String(t).replace(/[^0-9]/g, ''))} />
         </View>
         {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part)}
         <View style={styles.midRow}>
@@ -165,7 +167,7 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
           {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one.')}
         </Text>
       </View>
-      <View style={{ marginTop: 8 }}>
+      <View style={[{ marginTop: 8 }, !!ui.typing && { display: 'none' }]}>
         {KEYS.map((row) => (
           <View key={row.join('')} style={styles.keyRow}>
             {row.map((k) => <Key key={k} k={k} p={p} onPress={press} onLong={() => press('clear')} />)}

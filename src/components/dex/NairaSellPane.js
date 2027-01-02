@@ -8,6 +8,7 @@ import { nairaDexSellQuote, nairaDexSell, nairaDexSellOrder } from '../../servic
 import { Coin, num, DOWN } from './kit';
 import { Burst } from './live';
 import { Shimmer } from './trade';
+import AmountInput from './AmountInput';
 import PnlShare from './PnlCard';
 import { lastSale, waitForSale } from './salePnl';
 
@@ -16,6 +17,7 @@ const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-NG', { maximum
 export default function NairaSellPane({ token, chain, holding, slippageBps, ui, onClose, onDone }) {
   const { p, styles, Card } = ui;
   const [part, setPart] = useState(0);
+  const [typed, setTyped] = useState('');
   const [quote, setQuote] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -26,20 +28,23 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
   const seq = useRef(0);
   const busy = useRef(false);
   const symbol = String(token.symbol || '').replace('*', '');
-  const amount = part === 1 ? 'max' : part ? String(Math.floor(holding * part * 1e6) / 1e6) : '';
-  const shown = part ? (part === 1 ? holding : Number(amount)) : 0;
+  const amount = part === 1 ? 'max' : part ? String(Math.floor(holding * part * 1e6) / 1e6) : typed;
+  const shown = part ? (part === 1 ? holding : Number(amount)) : Number(typed) || 0;
 
   useEffect(() => {
     const id = ++seq.current;
     setQuote(null);
     setError('');
-    if (sent || !part) { setLoading(false); return undefined; }
+    if (sent || !(shown > 0)) { setLoading(false); return undefined; }
+    if (!part && shown > holding) { setError('That is more than you hold.'); setLoading(false); return undefined; }
     setLoading(true);
-    nairaDexSellQuote({ chain, mint: token.mint, amount, slippageBps })
-      .then((q) => { if (id === seq.current) { setQuote(q); setLoading(false); } })
-      .catch((e) => { if (id === seq.current) { setError(e.message); setLoading(false); } });
-    return undefined;
-  }, [part, slippageBps, sent]);
+    const t = setTimeout(() => {
+      nairaDexSellQuote({ chain, mint: token.mint, amount, slippageBps })
+        .then((q) => { if (id === seq.current) { setQuote(q); setLoading(false); } })
+        .catch((e) => { if (id === seq.current) { setError(e.message); setLoading(false); } });
+    }, part ? 0 : 500);
+    return () => clearTimeout(t);
+  }, [part, typed, slippageBps, sent]);
 
   useEffect(() => {
     if (!sent) return undefined;
@@ -105,11 +110,18 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
         <View style={styles.cardHead}><Text style={styles.dim}>You sell</Text><Text style={styles.dim}>{'Holding ' + num(holding) + ' ' + symbol}</Text></View>
         <View style={styles.cardMain}>
           <View style={styles.coinChip}><Coin token={token} size={28} /><Text style={styles.coinText}>{symbol}</Text></View>
-          <Text style={[styles.amount, { flex: 1 }, !shown && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{shown ? num(shown) : '0'}</Text>
+          <AmountInput show={part ? num(shown) : typed || '0'} raw={part ? '' : typed} reveal={ui.reveal} accent={p.colors.violet}
+            style={[styles.amount, !shown && { color: p.sub }]}
+            onType={(t) => {
+              const bits = String(t).replace(/,/g, '.').replace(/[^0-9.]/g, '').split('.');
+              const v = bits.length > 1 ? (bits[0] || '0') + '.' + bits.slice(1).join('').slice(0, 6) : bits[0];
+              setPart(0);
+              setTyped(v.replace(/^0+(?=\d)/, '').slice(0, 15));
+            }} />
         </View>
         <View style={styles.chipRow}>
           {[[0.25, '25%'], [0.5, '50%'], [1, 'All']].map(([k, l]) => (
-            <Pressable key={l} onPress={() => { Vibration.vibrate(8); if (holding > 0) setPart(k); else setError('You have no ' + symbol + ' to sell.'); }} style={[styles.qchip, part === k && styles.qchipOn]}>
+            <Pressable key={l} onPress={() => { Vibration.vibrate(8); if (holding > 0) { setTyped(''); setPart(k); } else setError('You have no ' + symbol + ' to sell.'); }} style={[styles.qchip, part === k && styles.qchipOn]}>
               <Text style={styles.qchipText}>{l}</Text>
             </Pressable>
           ))}
