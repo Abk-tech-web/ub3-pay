@@ -616,6 +616,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
         {head}
         <Rise k="nairaSell">
           {paySwitch}
+          <Text style={[styles.dim, { marginTop: 6, marginBottom: 8, lineHeight: 18 }]}>⚡ For a quicker sell, we recommend receiving {chain === 'solana' ? 'SOL or USDC' : PAYS.join(' or ')}. Naira takes a little longer because it swaps first.</Text>
           {slipBlock}
           <NairaSellPane token={token} chain={chain} holding={holding} slippageBps={slip} ui={{ p, styles, Card }} onClose={onClose} onDone={onDone} />
         </Rise>
