@@ -24,6 +24,8 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
   const [sent, setSent] = useState(null);
   const [order, setOrder] = useState(null);
   const seq = useRef(0);
+  const tooSmall = value > 0 && value < 5000;
+  const otherPair = chain === 'bsc' ? 'USDT, USDC or BNB pair (minimum $2)' : chain === 'base' ? 'USDC or ETH pair (minimum $1)' : 'SOL, USDC or USDT pair (minimum $0.50)';
   const busy = useRef(false);
   const value = parseInt(amount, 10) || 0;
   const symbol = String(token.symbol || '').replace('*', '');
@@ -34,7 +36,7 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
   useEffect(() => {
     const id = ++seq.current;
     setQuote(null);
-    if (sent || value < 100 || over) { setLoading(false); return undefined; }
+    if (sent || value < 5000 || over) { setLoading(false); return undefined; }
     setLoading(true);
     const t = setTimeout(() => {
       nairaDexQuote(chain, value)
@@ -128,7 +130,8 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
         <Text style={styles.lineValue}>{symbol + ' / NGN'}</Text>
         <Text style={[styles.lineValue, { color: p.accent }]}>{pairPrice ? naira(pairPrice < 1 ? Number(pairPrice.toPrecision(4)) : pairPrice) : 'Naira pair'}</Text>
       </View>
-      <Text style={[styles.dim, { marginTop: 12 }]}>Quick buy</Text>
+      <Text style={[styles.dim, { marginTop: 12, lineHeight: 18 }]}>{'Naira buys take about 30 seconds to execute. For a quick buy, we recommend the other pairs.'}</Text>
+      <Text style={[styles.dim, { marginTop: 10 }]}>Quick buy</Text>
       {chips(QUICK, (q) => { Vibration.vibrate(8); type(String(q)); })}
       <Card p={p} active={false}>
         <View style={styles.cardHead}><Text style={styles.dim}>You pay</Text><Text style={styles.dim}>{balance != null ? 'Balance ' + naira(balance) : ''}</Text></View>
@@ -159,13 +162,13 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
         {quote ? (
           <View>
             <View style={styles.line}><Text style={styles.dim}>Rate</Text><Text style={styles.lineValue}>{naira(quote.ngnPerUsd) + ' / $'}</Text></View>
-            <View style={styles.line}><Text style={styles.dim}>Network fee</Text><Text style={styles.lineValue}>{quote.sub ? 'We pay $' + quote.sub.toFixed(2) + ' + trade fee' : '$' + quote.feeUsd.toFixed(2) + ' + trade fee'}</Text></View>
+            <View style={styles.line}><Text style={styles.dim}>Network fee</Text><Text style={styles.lineValue}>{quote.sub ? 'Trade fee only' : '$' + quote.feeUsd.toFixed(2) + ' + trade fee'}</Text></View>
             <View style={styles.line}><Text style={styles.dim}>Slippage</Text><Text style={styles.lineValue}>{(slippageBps / 100) + '%'}</Text></View>
             {quote.sub ? <Text style={[styles.dim, { textAlign: 'center', paddingTop: 6 }]}>{'When you sell this token, you pay $' + quote.sellFee.toFixed(2) + ' (or the trade fee if higher).'}</Text> : null}
           </View>
         ) : null}
         <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 6 }, (error || over) && { color: DOWN }, quote && !error && { display: 'none' }]}>
-          {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A65,000.')}
+          {tooSmall ? 'The Naira minimum is \u20A65,000. For less, use the ' + otherPair + '.' : over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A65,000.')}
         </Text>
       </View>
       <View style={[{ marginTop: 8 }, !!ui.typing && { display: 'none' }]}>
