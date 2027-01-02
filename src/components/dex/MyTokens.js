@@ -87,7 +87,7 @@ export default function MyTokens({ tokens, total, address, evmAddress, error, re
           </View>
         </View>
         <Text style={styles.heroLabel}>Total value</Text>
-        <CountUp value={total != null ? total : sum} format={main} style={[styles.heroValue, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
+        <CountUp key={rate} value={total != null ? total : sum} format={main} style={[styles.heroValue, serif]} textProps={{ numberOfLines: 1, adjustsFontSizeToFit: true }} />
         {rate ? <Text style={styles.heroNote}>{'\u2248 ' + money(total != null ? total : sum)}</Text> : null}
         {tracked.length ? (
           <View style={styles.pnlLine}>
