@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking, Animated, Easing, TextInput } from 'react-native';
+import { Modal, View, Text, Pressable, ScrollView, StyleSheet, Vibration, Linking, Animated, Easing, TextInput, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
@@ -176,6 +176,14 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
   const [slip, setSlip] = useState(500);
   const [customOn, setCustomOn] = useState(false);
   const [customTxt, setCustomTxt] = useState('');
+  // tapping the amount opens the phone keyboard; our keypad steps aside while it is up
+  const [typing, setTyping] = useState(false);
+  const amountRef = React.useRef(null);
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => { setTyping(false); if (amountRef.current) amountRef.current.blur(); });
+    return () => sub.remove();
+  }, []);
+  useEffect(() => { if (!visible) setTyping(false); }, [visible]);
 
   const buying = side === 'buy';
   const unit = buying ? paySym : token.symbol;
@@ -656,9 +664,24 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             <View style={styles.cardHead}><Text style={styles.dim}>You pay</Text><Text style={styles.dim}>{'Balance ' + num(balance) + ' ' + unit}</Text></View>
             <View style={styles.cardMain}>
               <View style={styles.coinChip}>{buying ? payCoin : tokenCoin}<Text style={styles.coinText}>{unit}</Text></View>
-              <Pressable onPress={() => { clear(); setRound((r) => r + 1); }} style={{ flex: 1 }}>
-                <Text style={[styles.amount, serif, over && { color: DOWN }, !amount && !usdAmt && { color: p.sub }]} numberOfLines={1} adjustsFontSizeToFit>{shownAmount}</Text>
-              </Pressable>
+              <TextInput
+                ref={amountRef}
+                value={usdAmt ? shownAmount : amount}
+                onFocus={() => { setTyping(true); if (usdAmt) edit(''); }}
+                onBlur={() => setTyping(false)}
+                onChangeText={(t) => {
+                  const bits = String(t).replace(/,/g, '.').replace(/[^0-9.]/g, '').split('.');
+                  let v = bits.length > 1 ? (bits[0] || '0') + '.' + bits.slice(1).join('') : bits[0];
+                  v = v.replace(/^0+(?=\d)/, '').slice(0, 15);
+                  edit(v);
+                  setError('');
+                }}
+                keyboardType="decimal-pad"
+                returnKeyType="done"
+                placeholder="0"
+                placeholderTextColor={p.sub}
+                style={[styles.amount, serif, { flex: 1, padding: 0 }, over && { color: DOWN }]}
+              />
             </View>
             <Text style={[styles.dim, { textAlign: 'right', marginTop: 4, minHeight: 16 }]}>{usdIn}</Text>
             {chips([[0.25, '25%'], [0.5, '50%'], [1, 'Max']], part, null)}
@@ -695,7 +718,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
             )}
           </View>
 
-          {keypad}
+          {typing ? null : keypad}
           {cta(ready, submit, buttonText)}
         </Rise>
       </View>
