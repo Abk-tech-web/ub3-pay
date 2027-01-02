@@ -10,7 +10,7 @@ import { Burst } from './live';
 import { Shimmer } from './trade';
 import AmountInput from './AmountInput';
 
-const QUICK = [[15000, '\u20A615k'], [20000, '\u20A620k'], [50000, '\u20A650k'], [100000, '\u20A6100k']];
+const QUICK = [[2000, '\u20A62k'], [5000, '\u20A65k'], [15000, '\u20A615k'], [50000, '\u20A650k']];
 const KEYS = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['00', '0', 'del']];
 const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
@@ -159,12 +159,13 @@ export default function NairaPane({ token, chain, slippageBps, balance, ui, onCl
         {quote ? (
           <View>
             <View style={styles.line}><Text style={styles.dim}>Rate</Text><Text style={styles.lineValue}>{naira(quote.ngnPerUsd) + ' / $'}</Text></View>
-            <View style={styles.line}><Text style={styles.dim}>Network fee</Text><Text style={styles.lineValue}>{'$' + quote.feeUsd.toFixed(2) + ' + trade fee'}</Text></View>
+            <View style={styles.line}><Text style={styles.dim}>Network fee</Text><Text style={styles.lineValue}>{quote.sub ? 'We pay $' + quote.sub.toFixed(2) + ' + trade fee' : '$' + quote.feeUsd.toFixed(2) + ' + trade fee'}</Text></View>
             <View style={styles.line}><Text style={styles.dim}>Slippage</Text><Text style={styles.lineValue}>{(slippageBps / 100) + '%'}</Text></View>
+            {quote.sub ? <Text style={[styles.dim, { textAlign: 'center', paddingTop: 6 }]}>{'When you sell this token, you pay $' + quote.sellFee.toFixed(2) + ' (or the trade fee if higher).'}</Text> : null}
           </View>
         ) : null}
         <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 6 }, (error || over) && { color: DOWN }, quote && !error && { display: 'none' }]}>
-          {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A615,000.')}
+          {over ? 'Not enough Naira' : error || (loading ? 'Getting the price' : 'Tap a quick amount or type one. Minimum \u20A62,000.')}
         </Text>
       </View>
       <View style={[{ marginTop: 8 }, !!ui.typing && { display: 'none' }]}>

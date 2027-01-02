@@ -137,6 +137,7 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
           <View>
             <View style={styles.line}><Text style={styles.dim}>Rate</Text><Text style={styles.lineValue}>{naira(quote.ngnPerUsd) + ' / $'}</Text></View>
             <View style={styles.line}><Text style={styles.dim}>Naira fee</Text><Text style={styles.lineValue}>{quote.feePct + '% + trade fee'}</Text></View>
+            {quote.paidBack ? <View style={styles.line}><Text style={styles.dim}>Naira buy fee</Text><Text style={styles.lineValue}>{'$' + quote.paidBack.toFixed(2)}</Text></View> : null}
           </View>
         ) : <Text style={[styles.dim, { textAlign: 'center', paddingVertical: 6 }, error && { color: DOWN }]}>{error || (loading ? 'Getting the price' : 'Choose how much to sell.')}</Text>}
         {quote && error ? <Text style={[styles.dim, { color: DOWN, textAlign: 'center' }]}>{error}</Text> : null}
