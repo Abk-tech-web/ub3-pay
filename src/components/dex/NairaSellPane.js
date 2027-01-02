@@ -8,6 +8,8 @@ import { nairaDexSellQuote, nairaDexSell, nairaDexSellOrder } from '../../servic
 import { Coin, num, DOWN } from './kit';
 import { Burst } from './live';
 import { Shimmer } from './trade';
+import PnlShare from './PnlCard';
+import { lastSale, waitForSale } from './salePnl';
 
 const naira = (n) => '\u20A6' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 });
 
@@ -20,6 +22,7 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(null);
   const [order, setOrder] = useState(null);
+  const [card, setCard] = useState(null);
   const seq = useRef(0);
   const busy = useRef(false);
   const symbol = String(token.symbol || '').replace('*', '');
@@ -62,7 +65,9 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
     setSending(true);
     setError('');
     try {
+      const soldBefore = lastSale(chain, token.mint);
       const r = await nairaDexSell({ chain, mint: token.mint, amount, slippageBps });
+      waitForSale(chain, token.mint, soldBefore).then((c) => { if (c) setCard(c); });
       Vibration.vibrate([0, 70, 90, 70]);
       setSent(r);
     } catch (e) { setError(e.message); }
@@ -85,6 +90,7 @@ export default function NairaSellPane({ token, chain, holding, slippageBps, ui, 
         <Text style={[styles.dim, { textAlign: 'center', lineHeight: 19, paddingHorizontal: 12 }, bad && { color: DOWN }]}>
           {bad ? why : state === 'done' ? 'Added to your Naira balance.' : 'About ' + naira(sent.ngn) + ' is coming to your Naira balance. It confirms on its own.'}
         </Text>
+        {card ? <View style={{ alignSelf: 'stretch', marginTop: 16 }}><PnlShare card={card} /></View> : null}
         <Pressable onPress={onClose} style={[styles.button, { alignSelf: 'stretch', backgroundColor: p.colors.violet, marginTop: 20 }]}>
           <Text style={styles.buttonText}>Done</Text>
         </Pressable>

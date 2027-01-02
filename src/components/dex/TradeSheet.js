@@ -12,6 +12,7 @@ import { quoteDex, executeDex, createLimit, formatPrice } from '../../services/d
 import { useImportedWallet } from '../../services/importedWallet';
 import { Coin, num, UP, DOWN, GOLD } from './kit';
 import PnlShare from './PnlCard';
+import { lastSale, waitForSale } from './salePnl';
 import NairaPane from './NairaPane';
 import NairaSellPane from './NairaSellPane';
 import { nairaDexStatus } from '../../services/nairaDexService';
@@ -335,6 +336,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
       if (onOrder) onOrder();
       return;
     }
+    const soldBefore = !buying && !ownWallet ? lastSale(chain, token.mint) : null;
     const r = await executeDex(quote.quoteId, pin);
     setSubmitted(!!r.pending);
     setPhase('success');
@@ -343,6 +345,7 @@ export default function TradeSheet({ visible, side, token, holding, pay, chain =
     setReceipt(r); setQuote(null); setAmount(''); setUsdAmt(0);
     setPinBusy(false); setGate(false); setPhase('idle');
     onDone();
+    if (soldBefore && r.pending && !r.pnl) waitForSale(chain, token.mint, soldBefore).then((card) => { if (card) setReceipt((x) => (x && x.txHash === r.txHash ? Object.assign({}, x, { pnl: card }) : x)); });
     if (r.pending) setTimeout(() => { try { onDone(); } catch (e) { /* screen closed */ } }, 7000);
   });
   const submit = () => onPin(undefined);

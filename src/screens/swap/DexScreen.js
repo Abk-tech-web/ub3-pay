@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { auth } from '../../services/firebase';
 import { CalendarButton } from '../../components/dex/PnlCalendar';
 import { View, Text, TextInput, FlatList, ScrollView, Pressable, RefreshControl, Alert, Animated, Easing, BackHandler, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -155,11 +157,30 @@ export default function DexScreen({ navigation }) {
     let alive = true;
     setPfError('');
     setPf(PMEM[pKey] || null);
-    getPortfolio()
-      .then((r) => { if (r && r.tokens) PMEM[pKey] = r; if (alive) setPf(r); })
+    const pfStore = 'pf:' + (auth.currentUser ? auth.currentUser.uid : '') + ':' + pKey;
+    // show the wallet saved on this phone straight away, then refresh it
+    if (!PMEM[pKey]) AsyncStorage.getItem(pfStore).then((s) => { if (s && alive) { const old = JSON.parse(s); setPf((cur) => cur || old); } }).catch(() => {});
+    let again; let tries = 0;
+    const load = () => getPortfolio()
+      .then((r) => {
+        if (!alive) return;
+        const more = !!(r && r.partial) && tries++ < 4; // Base and BNB still loading on the server
+        setPf((cur) => {
+          let next = r;
+          if (r && r.partial) {
+            const old = ((cur && cur.tokens) || []).filter((t) => t.chain !== 'solana');
+            if (!old.length && !r.tokens.length && more) return cur;
+            if (old.length && !r.tokens.some((t) => t.chain !== 'solana')) next = Object.assign({}, r, { tokens: r.tokens.concat(old), totalUsd: (r.totalUsd || 0) + old.reduce((s, t) => s + (t.valueUsd || 0), 0), evmAddress: r.evmAddress || cur.evmAddress });
+          }
+          if (next && next.tokens) { PMEM[pKey] = next; AsyncStorage.setItem(pfStore, JSON.stringify(next)).catch(() => {}); }
+          return next;
+        });
+        if (more) again = setTimeout(load, 4000);
+      })
       .catch((e) => { if (alive && !PMEM[pKey]) setPfError('Could not load tokens. Pull down to try again.' + (e && (e.code || e.message) ? '\n(' + String(e.code || e.message).slice(0, 80) + ')' : '')); })
       .finally(() => { if (alive) setRefreshing(false); });
-    return () => { alive = false; };
+    load();
+    return () => { alive = false; clearTimeout(again); };
   }, [mineMode, pKey, reload]);
 
   useEffect(() => {
