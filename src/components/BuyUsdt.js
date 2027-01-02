@@ -223,6 +223,17 @@ export default function BuyUsdt({ initialAmount, symbol = 'USDT' }) {
               <Pressable onPress={close} hitSlop={12}><Feather name="x" size={22} color={colors.textSecondary} /></Pressable>
             </View>
 
+            {net.asset !== 'BNB' && stage !== 'progress' ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 12, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(22,163,74,0.45)', backgroundColor: 'rgba(22,163,74,0.10)' }}>
+                    <Feather name="gift" size={18} color="#16a34a" style={{ marginTop: 1, marginRight: 10 }} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.textPrimary, fontSize: 13, fontWeight: '800' }}>3 free buys every day</Text>
+                      <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
+                        {'Zero network fee on buys up to $10, half fee up to $20. After your 3 daily buys, the normal $0.20 fee applies.' + (net.asset === 'SOL' ? ' The swap fee still applies to SOL.' : '')}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
             {stage === 'amount' ? (
               <View>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18 }}>
